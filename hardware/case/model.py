@@ -73,18 +73,30 @@ def slot(x,y,w,d,rot):
 # Port centered over the Waveshare RGB indicator, 9.15 mm from the PCB end.
 # Keep light from the charge and power indicators outside the short opaque collar.
 LED_X, LED_Y, LED_A = PCB_X+9.15, 0., -24
+SLIT_LENGTH = 9.20
+GUIDE_LENGTH = SLIT_LENGTH + .80  # cover the full projection of the chamfer
+GUIDE_SEAT = GUIDE_LENGTH + 1.20
+GUIDE_BOTTOM = 6.80
 def led_slot(w,d,z,h):
     return rect(0,0,w,d,z,h).rotate((0,0,LED_A)).translate((LED_X,LED_Y,0))
+def light_profile(width,length,limit,z,h):
+    # Clip |x|+|y| in local coordinates to keep a web at both service holes.
+    x,y=width/2,length/2
+    p=[(s*a,t*b) for s in (-1,1) for t in (-1,1)
+       for a,b in [(x,limit-x),(limit-y,y)]]
+    return outline(p).extrude(h).rotate((0,0,LED_A)).translate((LED_X,LED_Y,z))
 def led_port():
-    return led_slot(2.6,7.0,8.,15.)
+    return light_profile(2.60,GUIDE_LENGTH+.50,6.05,8.,15.)
 def light_well():
-    # Printed with the lid face down. The walls flare toward the LED.
-    outer=M.batch_hull([led_slot(5,9,18.65,.30),led_slot(7.1,9.,9.45,.1)])
-    inner=M.batch_hull([led_slot(2.6,7,18.72,.3),led_slot(4.9,7,9.2,.12)])
-    return outer-inner
+    # Constant-section baffle. Keep the EN and BOOT access paths clear.
+    return light_profile(4.80,GUIDE_LENGTH+2.50,7.20,9.45,9.6)-led_port()
 def diffuser():
-    # Insert from outside after closing the case. Faceplate traps the flange.
-    return led_slot(4.60,8.4,H-.8,.60)+led_slot(2.10,6.50,7.2,H-.8-7.2+.01)
+    # Print flange down. Taper near the switches, keeping the top full length.
+    flange=light_profile(4.60,GUIDE_SEAT,6.50,H-.8,.60)
+    stem=light_profile(2.10,GUIDE_LENGTH,5.70,10.8,H-.8-10.8+.01)
+    tip=M.batch_hull([led_slot(2.10,7.20,GUIDE_BOTTOM,.01),
+                      light_profile(2.10,GUIDE_LENGTH,5.70,10.8,.02)])
+    return flange+stem+tip
 def armor():
     p={}
     p['03-blue-key']=panel([(4.3,-8),(7,-14),(18,-14),(23.5,-8),(23.5,8),(17,14),(7,14),(4.3,8)],1.65,.48)
@@ -93,7 +105,7 @@ def armor():
     p['04-blue-spine']=panel([(-25,12.2),(-24,10.7),(-1,10.7),(4.5,16.7),(-24,16.7)],1.75,.5)
     p['05-white-wing']=panel([(-43.6,-9.2),(-37,-16.3),(-27,-16.3),(-21.2,-9.8),
         (-21.2,9.8),(-27,16.3),(-36.5,16.3),(-43.6,9.2)],1.8,.65)
-    for i in range(5): p['05-white-wing']-=slot(LED_X+(i-1)*2.85,LED_Y,1.35,11-abs(2-i)*1.8,LED_A)
+    for i in range(5): p['05-white-wing']-=slot(LED_X+(i-1)*2.85,LED_Y,1.35,SLIT_LENGTH if i==1 else 11-abs(2-i)*1.8,LED_A)
     p['06-white-chin']=panel([(-25,-12.2),(-24,-10.7),(-1,-10.7),(4.5,-16.7),(-24,-16.7)],1.55,.4)
     for i in range(3): p['06-white-chin']-=slot(-21.25+i*2.4,-13.65,1.15,3.3,-25)
     # Through-cut LINK stencil, backlit visually by the dark housing.
@@ -122,13 +134,13 @@ def armor():
         p[name]=m.translate((0,0,-H-z)).scale((1,1,(high-low)/h)).translate((0,0,H+low))
     # Only the illuminated slit. The original cut is 1.35 x 9.20.
     # Widen by 0.40 on each side across the last two 0.20 mm layers.
-    p['05-white-wing']-=M.batch_hull([led_slot(1.15,9.,H+1.30,.01),
-                                      led_slot(2.35,10.20,H+1.9,.01)])
+    p['05-white-wing']-=M.batch_hull([led_slot(1.15,SLIT_LENGTH-.20,H+1.30,.01),
+                                      led_slot(2.35,SLIT_LENGTH+1.,H+1.9,.01)])
     carrier=outline(OUTLINE,2.55).extrude(.8).translate((0,0,H))
     carrier-=disc(BUTTON_X,0,H-1,BUTTON_D,4)
     carrier-=rect(DISPLAY_X,DISPLAY_Y,28.5,19.7,H-1,4,2)
     p['03-blue-key']-=reset_reveal()
-    p['02-graphite-backer']=carrier-reset_reveal()-led_slot(1.95,6.20,H-.3,1.4)
+    p['02-graphite-backer']=carrier-reset_reveal()-led_slot(1.95,SLIT_LENGTH+.60,H-.3,1.4)
     return p
 def faceplate():
     # Boolean union for a single material; multi-material regions share faces.
@@ -242,7 +254,7 @@ def top():
     a-=rect(-46,0,6,USB_TAB+.4,0,USB_Z+USB_SEAM/2)
     a-=disc(BUTTON_X,0,H-5,BUTTON_D,8)
     a-=disc(RX,RY,H-5,RESET_D,8)
-    a=(a+light_well())-led_port()-led_slot(5.,8.8,H-.8,1.)
+    a=(a+light_well())-led_port()-light_profile(5.,GUIDE_SEAT+.40,6.80,H-.8,1.)
     # Local recess under the screen rim. The outer face stays flat.
     a-=rect(DISPLAY_X,DISPLAY_Y,28.4,19.2,H-TOP-.1,.7,.80)
     a-=M.batch_hull([rect(DISPLAY_X,DISPLAY_Y,VIEW_W+2*s,VIEW_D+2*s,z,.01,1.35+s)
@@ -575,7 +587,23 @@ if __name__=='__main__':
         for dy in (-.18,.18):
             for key in ('upper','pcb','typec','rgb','rails','en','boot'):
                 assert (rod^assembly[key].translate((dx,dy,.15))).volume()<1e-6,key
-    print('RGB guide insertion and retention, LED gap 1.07 mm, glass clearance',H-TOP+.6-GLASS_TOP)
+    gap=GUIDE_BOTTOM-assembly['rgb'].bounding_box()[-1]
+    assert gap-STOP_Z >= .50
+    # The clipped corners limit |u|+|v| to 6.80-6.50 = .30, while each
+    # straight edge allows .20. Check every vertex of the travel octagon.
+    aperture=led_slot(2.15,SLIT_LENGTH+.80,H-.70,.40)
+    angle=np.radians(LED_A)
+    for i in (-1,1):
+        for j in (-1,1):
+            for u,v in ((i*.20,j*.10),(i*.10,j*.20)):
+                moved=rod.translate((u*np.cos(angle)-v*np.sin(angle),
+                                     u*np.sin(angle)+v*np.cos(angle),0))
+                assert (lid^moved).volume()<1e-6
+                assert (aperture-moved).volume()<1e-6
+            blocked=rod.translate((.20*(i*np.cos(angle)-j*np.sin(angle)),
+                                   .20*(i*np.sin(angle)+j*np.cos(angle)),0))
+            assert (lid^blocked).volume()>.01
+    print('RGB full slit, insertion, retention. LED gap',round(gap,2),'raised',round(gap-STOP_Z,2))
     stl('28-light-guide.stl',rod.translate((-LED_X,-LED_Y,-H+.2)).rotate((0,0,-LED_A)).rotate((180,0,0)))
     print('XY stops +/-0.18, Z stops 0.15, OLED solder envelopes and corners passed')
     # Install the joined boards vertically before seating the flange and lid.
@@ -600,13 +628,13 @@ if __name__=='__main__':
         assert (fillet^cable()).volume()<1e-6
     print('B3F-1000 x2: 8 solder fillets, 0.55 mm stroke and lateral play OK',RX,RY)
     # Light path through both plates. The other four decorative grooves stay blind.
-    beam=led_slot(1.30,6.1,6.14,18.)
+    beam=led_slot(1.35,SLIT_LENGTH,10.9,13.)
     for name,m in assembly.items():
         assert (beam^m).volume()<1e-6,('RGB',name)
     for i in (-1,1,2,3):
         assert (mask^disc(LED_X+i*2.85,0,H-.1,1.,1)).volume()>.5
     for dy in (-7.4,7.4):
-        assert (lid^disc(-35.15,dy,6,3.15,20)).volume()<1e-5
+        assert ((lid+rod)^disc(-35.15,dy,6,3.15,20)).volume()<1e-5
     # Verify both 45-degree bevel edges against neighbouring square slots.
     for i in (-1,0,1,2,3):
         for h in (1.25,1.5,1.7,1.79):

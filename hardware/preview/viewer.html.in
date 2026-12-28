@@ -153,7 +153,7 @@ h3:first-child{margin-top:2px}
    <button id="fit" title="恢复默认角度和缩放" aria-label="恢复视角"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg></button>
   </div>
   <div class="pair" id="style">
-   <button id="hardware" hidden>接头与压片</button><button id="antenna" hidden>短棒天线</button><button id="plug" hidden>试插线头</button><button id="mono">单色</button><button id="color">四色</button>
+   <button id="hardware" hidden>接头与压片</button><button id="antenna" hidden>短棒天线</button><button id="plug" hidden>试插线头</button><button id="mono">单色</button><button id="color">黑壳</button><button id="white">白壳</button>
    <button id="labels"><svg class="optional" width="15" height="15" viewBox="0 0 20 20"><path d="M2 2h9l7 7-9 9-7-7Z"/><circle cx="6.5" cy="6.5" r="1.4"/></svg>标注</button>
   </div>
   <div class="pair" id="nextBed" hidden><button id="prev">上一盘</button><button id="next">下一盘</button></div>
@@ -174,7 +174,7 @@ h3:first-child{margin-top:2px}
  <div class="head"><h2 id="listTitle">零件清单</h2><button id="showAll">全部显示</button></div>
  <div id="partFilter"><label><input type="checkbox" id="onlyPrint">只看打印件</label></div>
  <div id="bedForm" hidden>
-  <select id="project" aria-label="打印工程"><option value="0">单色版 · P2S</option><option value="6">四色版 · P2S + AMS</option></select>
+  <select id="project" aria-label="打印工程"><option value="0">单色版 · P2S</option><option value="6">黑壳 · P2S + AMS</option><option value="8">白壳 · P2S + AMS</option></select>
   <select id="plate" aria-label="选择打印盘"></select>
   <div id="trayinfo"></div>
  </div>
@@ -191,9 +191,9 @@ try {
 const data=/*GEOMETRY*/;
 const assembly=await unpack(data),smaGroups=await unpack(data.sma),usbGroups=await unpack(data.usb);
 const beds=await Promise.all(data.beds.map(unpack));
-const state={amount:86,zoom:1,hidden:new Set(),only:null,focus:null,mono:false,bed:false};
+const state={amount:86,zoom:1,hidden:new Set(),only:null,focus:null,mono:false,white:false,bed:false};
 const order=['03','28','01','12','23','04','02','29','D','H','P','M','S','A'];
-const startAMS=data.beds.findIndex(b=>b.project.endsWith('AMS'));
+
 let mode='one',bedId=0,showLabels=true,groups=assembly,cam='iso',raf=0,timer=0,anim=0;
 let cells=[];
 const pressed=(node,v)=>node.setAttribute('aria-pressed',!!v);
@@ -264,7 +264,7 @@ function setMode(next) {
   mode=next;state.sma=mode==='sma';state.usb=mode==='usb';state.bed=mode==='beds';
   if(change)resetScene();
   groups=state.bed?beds[bedId]:state.usb?usbGroups:state.sma?smaGroups:assembly;
-  $('mono').hidden=$('color').hidden=state.sma||state.usb;
+  $('mono').hidden=$('color').hidden=$('white').hidden=state.sma||state.usb;
   $('hardware').hidden=$('antenna').hidden=!state.sma;
   $('plug').hidden=!state.usb;
   for(const b of document.querySelectorAll('[data-mode]'))pressed(b,b.dataset.mode===mode);
@@ -277,10 +277,11 @@ function setMode(next) {
   fillCameras();ui();schedule();
 }
 function updateBed() {
-  const start=bedId<startAMS?0:startAMS;
+  const project=data.beds[bedId].project;
+  const start=data.beds.findIndex(b=>b.project===project);
   $('project').value=start;
   $('plate').replaceChildren();
-  for(let i=start;i<(start?beds.length:startAMS);i++)$('plate').add(option(i,data.beds[i].title));
+  for(let i=start;i<beds.length && data.beds[i].project===project;i++)$('plate').add(option(i,data.beds[i].title));
   $('plate').value=bedId;
   const {minutes:min,grams:g,support,changes}=data.beds[bedId];
   $('trayinfo').innerHTML='<b>'+groups.size+' 件 · 约 '+min+' 分钟 · '+g.toFixed(2)+' g</b><br>0.20 mm · PETG · '+(support?'自动支撑':changes?changes+' 次换料':'无支撑');
@@ -310,7 +311,7 @@ function eye(open) {
 function ui() {
   $('dock').hidden=state.bed||!!state.only;
   $('onlyPrint').checked=!state.bed&&order.slice(8).every(k=>state.hidden.has(k));
-  pressed($('labels'),showLabels);pressed($('mono'),state.mono);pressed($('color'),!state.mono);
+  pressed($('labels'),showLabels);pressed($('mono'),state.mono);pressed($('color'),!state.mono&&!state.white);pressed($('white'),state.white);
   const list=$('groups');list.replaceChildren();
   const keys=state.bed?[...groups.keys()]:state.sma?['01','02','04','S','A']:state.usb?['01','02','M','C']:order;
   pressed($('hardware'),visible('04')&&visible('S'));
@@ -343,7 +344,7 @@ function ui() {
     d.innerHTML='<div class="split"><strong>SMA 短棒天线</strong><button id="tail">查看尾线</button></div><div class="num">外露 48 mm · 棒身 Ø8 mm</div><p>SMA 公头采用对边 8 mm 的铜质六角螺母。先旋下天线，再提起上壳。蓝色为底盖，10.0 mm 补口与上壳 C 槽合成 Ø6.9 mm 圆孔。</p>';
   } else if(state.bed) {
     d.innerHTML='<strong>'+data.beds[bedId].project+'.3mf</strong><p>'+
-    ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。将 12、23 两个键帽放进 00 试片右侧检查滑动。','单色正式件共六件。上壳倒置，底盖卡扣朝上。','29 号屏托按屏幕孔距选用。18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','第 6 盘单独换透明或乳白透光 PETG。宽肩朝下，出光面轻磨。','与第 2 盘组合使用。上下壳均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。'][bedId]+'</p>';
+    ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。将 12、23 两个键帽放进 00 试片右侧检查滑动。','单色正式件共六件。上壳倒置，底盖卡扣朝上。','29 号屏托按屏幕孔距选用。18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','新版 28 号全窗导光件高 13.40 mm，宽肩朝下。两种壳色均需单独换透明或乳白透光 PETG。','与第 2 盘组合使用。上下壳均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。','上下壳均用 3 号象牙白。搭配第 2 盘，导光件另打单色第 6 盘。','白壳版共用四色面板。1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。'][bedId]+'</p>';
   } else {
     d.innerHTML='<div class="split"><strong>AB-04 · 双孔法兰版</strong><button id="tail">查看尾线</button></div><div class="num">94 × 40 × 20.4 mm</div><p>安装直式短棒天线后总长约 142 mm，高度不变。拆解距离仅供观察，拆盖前先卸天线。</p>';
   }
@@ -465,11 +466,12 @@ $('plug').onclick=()=>{
   state.amount=insert?100:0;look(defaultCam());ui();schedule();
 };
 $('labels').onclick=()=>{showLabels=!showLabels;ui();schedule();};
-$('color').onclick=()=>{state.mono=false;ui();schedule();};
-$('mono').onclick=()=>{state.mono=true;ui();schedule();};
+for(const finish of ['mono','color','white']){
+  $(finish).onclick=()=>{state.mono=finish==='mono';state.white=finish==='white';ui();schedule();};
+}
 $('showAll').onclick=()=>{clearSelection();ui();schedule();};
 $('reset').onclick=()=>{
-  resetScene();showLabels=true;state.mono=false;ui();schedule();
+  resetScene();showLabels=true;state.mono=state.white=false;ui();schedule();
 };
 $('onlyPrint').onchange=e=>{
   clearSelection();if(e.target.checked)state.hidden=new Set(order.slice(8));ui();schedule();

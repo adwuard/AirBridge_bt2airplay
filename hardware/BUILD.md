@@ -37,7 +37,7 @@ python hardware/case/export.py
 
 以上步骤依次生成外壳与试装件、焊接工装、面板分色、法兰纸样和 GLB。建模以毫米为单位，GLB 使用米。模型从 [screen.raw](case/screen.raw) 读取 OLED 示例画面。
 
-若改了零件或摆盘，先按[分盘说明](bambu/README.md)用 macOS 版 Bambu Studio 重建两个外壳工程和焊接工装。试切结果写入 `.work/ab04/`，单色及 AMS 盘的时间和用料写入 [estimates.json](bambu/estimates.json)。最后生成预览。
+若改了零件或摆盘，先按[分盘说明](bambu/README.md)用 macOS 版 Bambu Studio 重建三个外壳工程和焊接工装。试切结果写入 `.work/ab04/`，单色及 AMS 盘的时间和用料写入 [estimates.json](bambu/estimates.json)。最后生成预览。
 
 ```sh
 python hardware/preview/pack.py
@@ -45,7 +45,7 @@ python hardware/preview/pack.py
 
 该命令读取 GLB、STL 和分盘数据，计算板组偏移下的间隙，更新 [AB04-3D.html](AB04-3D.html) 与 [AB04-gaps.csv](AB04-gaps.csv)。网页生成后可在本地打开。修改交互界面请编辑 [preview/](preview/) 中的模板、样式和脚本。
 
-如需重新渲染整机，另装 Mitsuba 3。示例参数依次为视角、宽度、每像素采样数和配色编号，输出将覆盖 `hardware/front-0.png`。
+如需重新渲染整机，另装 Mitsuba 3。示例参数依次为视角、宽度、每像素采样数和配色编号，最后一项改为 1 可渲染白壳。下方命令的输出将覆盖 `hardware/front-0.png`。
 
 ```sh
 python -m pip install 'mitsuba>=3.10,<4'

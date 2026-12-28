@@ -2,9 +2,9 @@
 // The depth and part buffers also make selection independent of depth ordering.
 const specs = {
   '03':['03','装饰面板', 56,0,103, '四色区域连成一片。试合键帽后，再用薄可移胶贴合上壳。'],
-  '01':['01','C 槽上壳', 40,0,77, '打印时顶面朝下。USB-C 在左，右侧 SMA 槽朝下开口，左翼从 USB 端数第二条斜槽带 C0.40 × 45° 出光倒角，中段透光，青色为 RGB 亮灯示意。'],
+  '01':['01','C 槽上壳', 40,0,77, '打印时顶面朝下。USB-C 在左，右侧 SMA 槽朝下开口，左翼从 USB 端数第二条斜槽带 C0.40 × 45° 出光倒角，全长 9.20 mm 贯通，青色为 RGB 亮灯示意。'],
   '29':['29','OLED 免胶托架',-9,0,27,'先将两枚短凸台插入屏板下方两孔。横梁落在上板上，避开背面阻容和下排焊脚。核对屏幕孔距后选用。'],
-  '28':['28','白透导光件', 42,-7,65,'从上壳外插入，窄端朝 LED，宽肩落入浅槽，最后贴装饰板压住宽肩。使用单色第 6 盘单独换透明料。'],
+  '28':['28','全窗导光件', 42,-7,65,'总高 13.40 mm，出光端长 10.00 mm，覆盖第二条斜栅。配套新版 01 和 03。从上壳外插入，窄端朝 LED，宽肩落入浅槽，最后贴装饰板压住宽肩。使用单色第 6 盘单独换透明料。'],
   '12':['12','配置键帽', 33,-26,43, '红色键帽直径 9.4 mm，单边留 0.2 mm。从壳内装入，宽边留在内侧。'],
   '23':['23','复位键帽', 30,17,43, '白色键帽直径 5.0 mm，单边留 0.2 mm。短按松开重启，保留设置。两键都用 B3F-1000。'],
   '04':['04','SMA 压片', 40,-3,30, 'U 形开口朝向屏幕。两柱从背面插入法兰孔，合上底盖后限位。'],
@@ -109,7 +109,11 @@ function camera(groups,state,width,height,padding) {
 function drawMesh(mesh,ctx,g,tx,ty,tz) {
   const {p,q,t,normal,metal,lit}=mesh;
   const {U,V,W,width,height,scale,depth,ids,pixels,normalMap,state}=ctx;
-  const color=state.mono&&!state.bed&&!state.sma&&!state.usb&&/^\d/.test(g.key)?[39,47,60]:mesh.color;
+  const full=!state.bed&&!state.sma&&!state.usb;
+  const glowing=full && g.key==='28' && state.amount===0 && !state.only &&
+    !state.hidden.has('M') && !state.hidden.has('03') && !state.hidden.has('01');
+  const color=glowing ? [36,225,250] : full && state.white && (g.key==='01'||g.key==='02') ? [242,242,234] :
+    full && state.mono && ['01','02','03','04','12','23','29'].includes(g.key) ? [39,47,60] : mesh.color;
   const active=state.focus===g.key&&!state.only;
   const faded=state.focus&&!active&&!state.only;
   for(let i=0;i<p.length;i+=3) {
@@ -135,7 +139,7 @@ function drawMesh(mesh,ctx,g,tx,ty,tz) {
       brightness+=.1*key+.14*rim;
       spec+=55*gloss**14+22*rim**5;
     }
-    if(lit){brightness=1;spec=0;}
+    if(lit||glowing){brightness=1;spec=0;}
     if(active)brightness*=1.16;
     let r=color[0]*brightness+spec,green=color[1]*brightness+spec,blue=color[2]*brightness+spec*1.06;
     if(faded) {

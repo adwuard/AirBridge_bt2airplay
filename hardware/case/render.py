@@ -7,7 +7,7 @@ T=mi.ScalarTransform4f
 mode=sys.argv[1]
 Wpx=int(sys.argv[2]); samples=int(sys.argv[3])
 pal=int(sys.argv[4]) if len(sys.argv)>4 else 0
-palette=[('252b3a','1355cb','f43232'),('e3e6e8','1449ac','ef282d'),('172135','2954a6','dc1834')][pal]
+palette=[('252b3a','1355cb','f43232'),('f2f2ea','1355cb','f43232'),('172135','2954a6','dc1834')][pal]
 def rgb(h): return {'type':'rgb','value':[(v/255.)**2.2 for v in bytes.fromhex(h)]}
 def paint(h,kind=.36):
     if not kind: return {'type':'diffuse','reflectance':rgb(h)}
@@ -148,8 +148,7 @@ if mode not in ('board','inside','headers'):
     # Illustrative cyan in the active LED aperture, not a photometric simulation.
     if mode in ('light','front','stand','right'):
         add('rgbfilm',diffuser().translate((0,0,z)),paint('25e6ff',0))
-        for j in range(9):
-            t=(j-4)*.62
+        for j,t in enumerate(np.linspace(-SLIT_LENGTH/2+.30,SLIT_LENGTH/2-.30,15)):
             xyz=[LED_X-t*math.sin(math.radians(LED_A)),t*math.cos(math.radians(LED_A)),H+z+.58]
             if mode=='stand':
                 angle=math.radians(14)
@@ -158,7 +157,7 @@ if mode not in ('board','inside','headers'):
             scene['rgb'+str(j)]={'type':'point','position':xyz,'intensity':{'type':'rgb','value':[.04,.86,1.9]}}
     add('key',cap().translate((0,0,z)),paint(palette[2],.29))
     add('rst',reset_cap().translate((0,0,z)),paint('f1f1e8',.36))
-if mode not in ('board','headers'):add('base',base(),paint('171a24',.44))
+if mode not in ('board','headers'):add('base',base(),paint(palette[0] if pal==1 else '171a24',.44))
 els=parts()
 if mode in ('board','inside','open','headers','usb'):
     for i,(h,objects) in enumerate(devkit().items()):
