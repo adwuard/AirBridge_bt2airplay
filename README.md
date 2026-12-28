@@ -2,9 +2,9 @@
 
 手机通过蓝牙 A2DP 把音频发给 ESP32，ESP32 再通过 Wi-Fi 转发到 AirPlay 音箱。本仓库收录 **AB-04 外壳、HMI-04D 显示按键板和焊接工装**，不含固件。
 
-![AB-04 象牙白外壳、四色面板与铜质六角 SMA 短棒天线](hardware/front-1.png)
+![AB-04 象牙白机甲外壳、四色面板与铜质六角 SMA 短棒天线](hardware/front-1.png)
 
-**象牙白版** · [白壳 AMS 工程](hardware/bambu/AB04-P2S-AMS-White.3mf) · [单色试装与透光件](hardware/bambu/AB04-P2S.3mf) · [整机 BOM](hardware/BOM.xlsx) · [带图清单](hardware/BOM.html)
+**象牙白机甲版** · [侧壁特写](hardware/grille-1.png) · [白壳 AMS 工程](hardware/bambu/AB04-P2S-AMS-White.3mf) · [单色试装与透光件](hardware/bambu/AB04-P2S.3mf) · [整机 BOM](hardware/BOM.xlsx) · [带图清单](hardware/BOM.html)
 
 **首件打样版** · 机身 94 × 40 × 20.4 mm，含键帽高约 23 mm。示例短棒天线外露 48 mm，装好后全长约 142 mm。图中屏幕为测试画面。实物装配、射频性能和 HomePod 播放仍待验证。
 
@@ -19,13 +19,21 @@
 
 在 GitHub 选择 **Code → Download ZIP** 并解压，或克隆仓库。用浏览器打开本地 [hardware/AB04-3D.html](hardware/AB04-3D.html)，默认显示象牙白版，可离线旋转、分层拆解、查看四视图和剖面。选择「查看尾线」能看到 IPEX 线端随同轴线脱离板座。选择「试插线头」可检查 USB-C 包胶与壳体的间隙。
 
+## 象牙白机甲上壳
+
+![双侧贯通斜栅、分段圆环和折线导槽](hardware/grille-1.png)
+
+两侧各有两组五道斜栅，倾角与顶面光窗一致。中央圆环和两端的六角纹都是一体成型的浅槽，无需加螺丝。用离线 3D 预览的「合拢看侧壁」查看细节。
+
+**从上一版白壳升级只需重打 [01 上壳](hardware/case/01-shell.stl)**。白壳 AMS 第 1 盘同时放有 02 底盖，已有底盖时只选择 01。单色第 3 盘也使用机甲上壳。石墨黑 AMS 保留[原版单侧盲槽](hardware/case/classic/01-shell.stl)。
+
 ## 3D 打印壳件
 
 [整机 BOM](hardware/BOM.xlsx) 首页列出 7 个必装打印件和 12 项采购与耗材。下表各件每台用 1 个。按白壳版备料，AMS 1 至 4 号依次为石墨黑、蓝、象牙白、红。
 
 | 打印盘 | 分件文件 | 用料 |
 |---|---|---|
-| 白壳 AMS 第 1 盘 | [01 上壳](hardware/case/01-shell.stl)、[02 底盖](hardware/case/02-base.stl) | 3 号象牙白 PETG |
+| 白壳 AMS 第 1 盘 | [01 机甲上壳](hardware/case/01-shell.stl)、[02 底盖](hardware/case/02-base.stl) | 3 号象牙白 PETG |
 | 白壳 AMS 第 2 盘 | [03 一体装饰板](hardware/case/03-faceplate-4C.3mf)、[04 SMA 压片](hardware/case/04-SMA-key.stl)、[12 配置键帽](hardware/case/12-button-gap-0.2.stl)、[23 复位键帽](hardware/case/23-reset-gap-0.2.stl) | 四色面板、红色压片和配置键帽、象牙白复位键帽 |
 | 单色第 6 盘 | [28 加长导光件](hardware/case/28-light-guide.stl) | 透明或乳白透光 PETG，单独换料 |
 

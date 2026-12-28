@@ -47,7 +47,8 @@ elif mode=='guide':eye,aim,span,ratio=[-62,-180,126],[0,0,18],86,1.68
 elif mode=='seat':eye,aim,span,ratio=[-42,-74,198],[-2,0,4],118,1.88
 elif mode=='light': eye,aim,span,ratio=[-50,-54,165],[-32,0,21],34,1.53
 elif mode=='reset': eye,aim,span,ratio=[-8,-54,184],[13.9,4.6,20.6],33,1.42
-elif mode=='front': eye,aim,span,ratio=[-51,-207,167],[ANT_LENGTH/2-4,0,12],115+ANT_LENGTH,2.00
+elif mode=='front': eye,aim,span,ratio=[-54,-215,140],[ANT_LENGTH/2-4,0,12],115+ANT_LENGTH,2.08
+elif mode=='grille': eye,aim,span,ratio=[-12,-221,48],[0,0,10.8],106,2.95
 elif mode=='right': eye,aim,span,ratio=[118,-220,131],[ANT_LENGTH/2-4,0,12],114+ANT_LENGTH,2.05
 elif mode=='smahex':eye,aim,span,ratio=[128,-105,69],[51,0,SMA_Z],33,1.88
 elif mode=='open': eye,aim,span,ratio=[-112,-233,155],[0,0,52],139,1.
@@ -142,7 +143,7 @@ if mode=='tail':
     mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode not in ('board','inside','headers'):
-    add('body',top().translate((0,0,z)),paint(palette[0],.32))
+    add('body',top(classic=pal==0).translate((0,0,z)),paint(palette[0],.32))
     for k,m in armor().items():
         co={'blue':palette[1],'red':palette[2],'white':'f2f3ef','yellow':palette[2],'graphite':'191e28'}[k.split('-')[1]]
         add(k,m.translate((0,0,a)),paint(co,.32))
@@ -202,7 +203,7 @@ for i in range(4):
 if mode=='headers':
     mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
-if mode in ('front','right','stand','smahex'):
+if mode in ('front','right','stand','smahex','grille'):
     for label,color,solid in short_antenna():
         add(label,solid,metal(color) if color==ANT_COPPER else paint(color,.36))
 if mode!='open':

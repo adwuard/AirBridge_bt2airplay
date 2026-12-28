@@ -190,9 +190,12 @@ try {
 /*ENGINE*/
 const data=/*GEOMETRY*/;
 const assembly=await unpack(data),smaGroups=await unpack(data.sma),usbGroups=await unpack(data.usb);
+const classic=new Map(assembly),oldShell=(await unpack(data.classic)).get('01');
+classic.set('01',{...oldShell,id:assembly.get('01').id});
 const beds=await Promise.all(data.beds.map(unpack));
 const state={amount:86,zoom:1,hidden:new Set(),only:null,focus:null,mono:false,white:true,bed:false};
 const order=['03','28','01','12','23','04','02','29','D','H','P','M','S','A'];
+function selectedAssembly(){return state.white||state.mono?assembly:classic;}
 
 function firstBed() {
   const project=state.mono?'AB04-P2S':state.white?'AB04-P2S-AMS-White':'AB04-P2S-AMS';
@@ -215,6 +218,7 @@ function clearSelection() {
   state.only=null;state.focus=null;state.hidden.clear();state.zoom=1;
 }
 function dataFor(key) {
+  if(groups===classic && key==='01')return ['01','经典上壳',40,0,77,'石墨黑 AMS 保留单侧装饰盲槽。使用 classic/01-shell.stl，顶面朝下打印。'];
   return state.bed?data.beds[bedId].groups[+key]:(state.usb?usbSpecs:state.sma?smaSpecs:specs)[key];
 }
 function fillCameras() {
@@ -267,7 +271,7 @@ function setMode(next) {
   const change=(next!==mode)&&![mode,next].every(v=>v==='one'||v==='quad');
   mode=next;state.sma=mode==='sma';state.usb=mode==='usb';state.bed=mode==='beds';
   if(change)resetScene();
-  groups=state.bed?beds[bedId]:state.usb?usbGroups:state.sma?smaGroups:assembly;
+  groups=state.bed?beds[bedId]:state.usb?usbGroups:state.sma?smaGroups:selectedAssembly();
   $('mono').hidden=$('color').hidden=$('white').hidden=state.sma||state.usb;
   $('hardware').hidden=$('antenna').hidden=!state.sma;
   $('plug').hidden=!state.usb;
@@ -327,7 +331,7 @@ function ui() {
   for(const k of keys){
     const [num,name]=dataFor(k);
     if(!state.bed&&!state.sma&&!state.usb&&(k==='03'||k==='D')){
-      const heading=document.createElement('h3');heading.textContent=k==='03'?'打印件 · 8':'电子组件 · 6';list.append(heading);
+      const heading=document.createElement('h3');heading.textContent=k==='03'?'打印件 · 7 必装 + 1 选配':'电子组件 · 6';list.append(heading);
     }
     const row=document.createElement('div'),pick=document.createElement('button'),vis=document.createElement('button');
     row.className='line'+(k===state.focus?' chosen':'')+(visible(k)?'':' dim');
@@ -350,13 +354,19 @@ function ui() {
     d.innerHTML='<strong>'+data.beds[bedId].project+'.3mf</strong><p>'+
     ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。将 12、23 两个键帽放进 00 试片右侧检查滑动。','单色正式件共六件。上壳倒置，底盖卡扣朝上。','29 号屏托按屏幕孔距选用。18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','新版 28 号全窗导光件高 13.40 mm，宽肩朝下。两种壳色均需单独换透明或乳白透光 PETG。','与第 2 盘组合使用。上下壳均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。','上下壳均用 3 号象牙白。搭配第 2 盘，导光件另打单色第 6 盘。','白壳版共用四色面板。1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。'][bedId]+'</p>';
   } else {
-    d.innerHTML='<div class="split"><strong>AB-04 · 双孔法兰版</strong><button id="tail">查看尾线</button></div><div class="num">94 × 40 × 20.4 mm</div><p>安装直式短棒天线后总长约 142 mm，高度不变。拆解距离仅供观察，拆盖前先卸天线。</p>';
+    const title=state.white?'象牙白机甲版':state.mono?'单色机甲版':'石墨黑经典版';
+    d.innerHTML='<div class="split"><strong>AB-04 · '+title+'</strong><button id="tail">查看尾线</button></div><div class="num">94 × 40 × 20.4 mm</div><p>'+(groups===classic?'单侧装饰盲槽，沿用原版上壳。':'双侧斜栅贯通，圆环和导槽内凹 0.60 mm。')+'装好短棒天线后总长约 142 mm。</p><button id="sideView">合拢看侧壁</button>';
+    $('sideView').onclick=showSide;
   }
   if((!state.bed&&f==='P')||(state.bed&&bedId===3))d.insertAdjacentHTML('beforeend','<a href="AB04-Solder.html" style="font-size:13px;color:#195abd">双排针焊接图解与四角测量 ↗</a>');
   if($('tail'))$('tail').onclick=showTail;
   $('scaleText').textContent=state.bed?'P2S / 0.4 mm':state.sma?'合盖孔 Ø6.9 mm':state.usb?'USB-C / 21 + 22':'AB-04 / '+keys.filter(visible).length+' 组可见';
   $('message').textContent=keys.some(visible)?'':'零件已隐藏，点「全部显示」恢复';
   updateSlider();
+}
+function showSide(){
+  cancelAnimationFrame(anim);setMode('one');clearSelection();
+  state.amount=0;showLabels=false;look('grille');ui();schedule();
 }
 function showTail(){
   setMode('one');cancelAnimationFrame(anim);clearSelection();
@@ -471,13 +481,14 @@ $('plug').onclick=()=>{
 };
 $('labels').onclick=()=>{showLabels=!showLabels;ui();schedule();};
 for(const finish of ['mono','color','white']){
-  $(finish).onclick=()=>{state.mono=finish==='mono';state.white=finish==='white';bedId=firstBed();ui();schedule();};
+  $(finish).onclick=()=>{state.mono=finish==='mono';state.white=finish==='white';groups=selectedAssembly();bedId=firstBed();ui();schedule();};
 }
 $('showAll').onclick=()=>{clearSelection();ui();schedule();};
 $('reset').onclick=()=>{
   resetScene();showLabels=true;state.mono=false;state.white=true;
   bedId=firstBed();
   if(state.bed){groups=beds[bedId];updateBed();}
+  else if(!state.sma&&!state.usb)groups=assembly;
   ui();schedule();
 };
 $('onlyPrint').onchange=e=>{
@@ -492,6 +503,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode!=='cut')$('sho
 look('iso');setMode(['#cut','#sma','#usb','#quad','#beds'].includes(location.hash)?location.hash.slice(1):'one');
 window.addEventListener('hashchange',()=>{if(location.hash==='#cut')setMode('cut')});
 if(location.hash==='#tail')showTail();
+if(location.hash==='#grille')showSide();
 new ResizeObserver(schedule).observe($('viewports'));
 } catch(err) {
   $('message').textContent='模型载入失败，请用新版 Safari、Chrome 或 Edge 打开。';console.error(err);

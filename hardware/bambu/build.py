@@ -102,7 +102,9 @@ CORE = 'http://schemas.microsoft.com/3dmanufacturing/core/2015/02'
 MAT = '1 0 0 0 1 0 0 0 1 '
 
 
-def stl(part):
+def stl(part, project=None):
+    if part == 1 and project == 'AB04-P2S-AMS':
+        return CASE / 'classic' / '01-shell.stl'
     return next(CASE.glob(f'{part:02}-*.stl'))
 
 
@@ -161,7 +163,7 @@ def project(name, plates, config):
         beds.append(bed)
         metadata(bed, plater_id=j+1, plater_name=title, locked='false')
         for num, x, y, filament in layout:
-            full = stl(num)
+            full = stl(num, name)
             xyz = triangles(full)
             offset = np.array([x, y, 0]) - (xyz.min(0) + xyz.max(0)) / 2
             offset[2] = -xyz[:, 2].min()
@@ -263,10 +265,11 @@ def verify(dest, plates):
                 item = model.find(f".//{{*}}item[@objectid='{oid}']")
                 offset = coords(item) - origin(j, len(plates))
                 parts = model.findall(f".//{{*}}object[@id='{oid}']/{{*}}components/{{*}}component")
-                full = triangles(stl(num))
+                source_stl = stl(num, dest.stem)
+                full = triangles(source_stl)
                 shift = np.array([x, y, 0.]) - (full.min(0) + full.max(0)) / 2
                 shift[2] = 0
-                sources = [stl(num)]
+                sources = [source_stl]
                 if num == 3 and n == 4:
                     sources = [CASE / 'plate-regions' / (color+'.stl') for color in NAMES]
                     assert [field(p, 'extruder') for p in obj.findall('part')] == ['1','2','3','4']

@@ -111,7 +111,7 @@ def plate_data():
             parts = []
             groups = []
             for i, (num, x, y, extruder) in enumerate(layout):
-                src = stl(num)
+                src = stl(num, name)
                 full = triangles(src)
                 center = (full.min(0)+full.max(0))/2
                 delta = np.array([x-128-center[0], y-128-center[1], 0])
@@ -147,6 +147,10 @@ if __name__ == '__main__':
     json_length = struct.unpack_from('<I', blob, 12)[0]
     data['names'] = [n['name'] for n in json.loads(blob[20:20+json_length])['nodes']]
     assert len(data['names']) == len(data['meshes'])
+    # Invert the bed transform of the original graphite shell. Other
+    # assembly groups are shared and keep their original picking IDs.
+    v, ix = np.unique(triangles(stl(1, 'AB04-P2S-AMS')), axis=0, return_inverse=True)
+    data['classic'] = encode([('01', '252d3a', v * [1, -1, -1] + [0, 0, 20.4], ix)])
     data['checks'] = assess()
     save_csv(data['checks'], HERE.parent / 'AB04-gaps.csv')
     data['sma'] = encode(assembly(sma=True))

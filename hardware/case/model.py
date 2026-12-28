@@ -229,15 +229,101 @@ def hold_downs():
     for x,y,w in [(19.48,9.8,2.4),(15,-11.6,4.8)]:
         solid+=rect(x,y,w,4.3,z,H-TOP-z+.2,.26)
     return solid
-def top():
+# Side elevation coordinates are (X,Z). Cut towards the outside from the
+# floor of each recess so the retaining faces inside the 2.2 mm wall stay put.
+GRILLE_Z = 10.4
+VENT_PITCH, VENT_WIDTH = 2.82, 1.44
+VENT_HEIGHTS = (5.6, 7.4, 8.4, 8.4, 5.0)
+GROOVE_DEPTH = .60
+
+def vent_profiles():
+    # Match the angle of the five slits on the faceplate. Horizontal ends
+    # leave just the slot width to bridge with the shell printed upside down.
+    slope = np.tan(np.radians(-LED_A))
+    for i, height in enumerate(VENT_HEIGHTS):
+        x = 8.30 + i * VENT_PITCH
+        for sign in (-1, 1):
+            yield CS.hull_points(np.array([
+                (sign*(x + slope*dz + dx), GRILLE_Z + dz)
+                for dx in (-VENT_WIDTH/2, VENT_WIDTH/2)
+                for dz in (-height/2, height/2)]))
+
+def channel(points, width=.96):
+    # Bevel the mouth of the groove. The shallow floor is an unbroken web.
+    tool = M()
+    for a,b in zip(points, points[1:]):
+        tool += M.batch_hull([
+            disc(x, y, z, w, .01, 16)
+            for x,y in (a,b)
+            for z,w in ((-GROOVE_DEPTH,width-.36),(-.18,width-.36),(.03,width+.06))])
+    return tool
+
+def side_details():
+    cuts = M()
+    for vent in vent_profiles():
+        # Keep the throat parallel. Only the last 0.16 mm flares outwards.
+        cuts += vent.extrude(WALL+.2).translate((0,0,-WALL-.2))
+        cuts += M.batch_hull([vent.extrude(.02).translate((0,0,-.18)),
+                              vent.offset(.20, JoinType.Miter).extrude(.01).translate((0,0,.04))])
+    # Split annulus around a recessed hexagonal boss. It and the smaller
+    # end bosses are integral details, with no holes for extra hardware.
+    hub = CS.circle(5.3,64) - CS.circle(4.30,64)
+    hub -= CS.square((12,1.8),center=True)
+    hub += CS.circle(3.18,48) - CS.circle(2.15,6)
+    hub += CS.circle(.91,20)
+    engraving = hub.translate((0,GRILLE_Z))
+    # The descending shoulder runs between the last vent and the latch pocket.
+    wing = channel([(3.8,15.9),(7.6,15.9),(9,16.7),(20.0,16.7),
+                    (23.5,13.2),(35.55,13.2),(37.3,14.95)])
+    wing += channel([(4.7,5.4),(5.9,4.2),(18.6,4.2),(23.4,9.0),(27.2,9.0)])
+    wing += channel([(21.9,4.2),(24.5,6.8),(27.5,6.8)])
+    cuts += wing + wing.mirror((1,0,0))
+    for sign in (-1,1):
+        engraving += (CS.circle(2.60,40)-CS.circle(1.60,6)).translate((sign*31.4,9.0))
+    cuts += engraving.extrude(GROOVE_DEPTH+.1).translate((0,0,-GROOVE_DEPTH))
+    return cuts.rotate((90,0,0)).translate((0,-D/2,0))
+
+def usb_trim():
+    # Follow the lead-in without breaking through the stepped USB-C lip.
+    track = channel([(-14,15.1),(-9.9,15.1),(-7.9,13.1),
+                     (7.9,13.1),(9.9,15.1),(14,15.1)])
+    for i in (-1,0,1):
+        track += channel([(i*2.55-.48,14.6),(i*2.55+.48,16.7)],1.15)
+    return track.rotate((90,0,-90)).translate((-W/2,0,0))
+
+def latch_pocket(x, s):
+    return M.batch_hull([rect(x,s*(D/2-WALL-.1),9.05,w,z,.08)
+                         for z,w in [(14.05,.25),(14.97,2.12),(15.88,2.12),(16.99,.25)]])
+
+def check_side_details(lid):
+    cuts = side_details()
+    for x in CLIP_X:
+        assert cuts.min_gap(latch_pocket(x,-1),2.) > 1.10
+    assert usb_trim().min_gap(port(),2.) > 1.10
+    vents = list(vent_profiles())
+    assert len(vents) == 10
+    # Check the actual openings and solid webs on both sides, excluding the
+    # 0.16 mm lead-in and the blind panel lines at the outside surface.
+    web = (VENT_PITCH-VENT_WIDTH)*np.cos(np.radians(LED_A))
+    assert web > 1.25
+    for s in (-1,1):
+        for profile in vents:
+            hole = profile.extrude(WALL+.4).rotate((90,0,0))
+            assert (lid ^ hole.translate((0,s*(D-WALL)/2+WALL/2+.2,0))).volume() < 1e-6
+        band = rect(0,s*(D/2-1.30),44,1.40,5.4,10.)
+        expected = 1.40*sum(v.area() for v in vents)
+        assert abs((band-lid).volume()-expected) < 1e-4
+    print('Vents per wall:',len(vents),'clear area mm2:',round(expected/1.40,2),
+          'web mm:',round(web,2))
+
+def top(classic=False):
     a=skin(OUTLINE,[(SEAM,.97),(SEAM+1,0),(H-2.45,0),(H-.01,2.45)])
     a-=outline(OUTLINE,WALL).extrude(H-TOP+1).translate((0,0,-1))
     for s in (-1,1):
         for x in CLIP_X:
             a-=M.batch_hull([rect(x,s*(D/2-WALL-.2),9.25,w,z,.05)
                            for z,w in [(SEAM-.12,2.3),(SEAM+1.18,.25)]])
-            a-=M.batch_hull([rect(x,s*(D/2-WALL-.1),9.05,w,z,.08)
-                           for z,w in [(14.05,.25),(14.97,2.12),(15.88,2.12),(16.99,.25)]])
+            a-=latch_pocket(x,s)
     for s in (-1,1):a-=rect(-44.72,s*9.9,2.26,2,SEAM-.3,3.95)
     a+=hold_downs()
     # The shaft enters from below. Keep both flange guide rails intact.
@@ -259,9 +345,14 @@ def top():
     a-=rect(DISPLAY_X,DISPLAY_Y,28.4,19.2,H-TOP-.1,.7,.80)
     a-=M.batch_hull([rect(DISPLAY_X,DISPLAY_Y,VIEW_W+2*s,VIEW_D+2*s,z,.01,1.35+s)
                     for z,s in [(H-4,0),(H-1,0),(H-.01,1),(H+.12,1)]])
-    for s in (-1,1):
-        for i in range(6):
-            a-=rect(0,0,1.52,9.8,0,1.35).rotate((0,0,-27*s)).rotate((90,0,0)).translate((s*(5+i*3.25),-19.28,12.3))
+    if classic:
+        # The graphite AMS alternative retains the original blind grooves.
+        for s in (-1,1):
+            for i in range(6):
+                a-=rect(0,0,1.52,9.8,0,1.35).rotate((0,0,-27*s)).rotate((90,0,0)).translate((s*(5+i*3.25),-19.28,12.3))
+    else:
+        cuts=side_details()
+        a-=cuts+cuts.mirror((0,1,0))+usb_trim()
     a-=rect(0,-20,12,3,SEAM-.35,1.2,.8)
     return a
 def base():
@@ -541,6 +632,7 @@ def stl(filename,m,allow_multiple=False):
     print(filename, 'triangles',len(faces),'cm3',round(m.volume()/1000,2),'bounds',m.bounding_box())
 if __name__=='__main__':
     lid,plate=top(),base()
+    check_side_details(lid)
     check_end_fits(lid,plate)
     assembly={'lid':lid,'base':plate,'cap':cap(),'reset cap':reset_cap(),**armor(),**parts()}
     for index,(name,a) in enumerate(assembly.items()):
@@ -685,6 +777,8 @@ if __name__=='__main__':
     stl('21-USB-test-lid.stl',(lid^usb_end).rotate((180,0,0)).translate((35,0,H)))
     stl('22-USB-test-base.stl',(plate^usb_end).translate((35,0,0)))
     stl('01-shell.stl',lid.rotate((180,0,0)).translate((0,0,H)))
+    (HERE/'classic').mkdir(exist_ok=True)
+    stl('classic/01-shell.stl',top(classic=True).rotate((180,0,0)).translate((0,0,H)))
     stl('02-base.stl',plate)
     stl('03-unified-plate.stl',faceplate().translate((0,0,-H)))
     stl('00-fit-check.stl',coupon())

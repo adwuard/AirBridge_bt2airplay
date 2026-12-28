@@ -3,7 +3,7 @@
     "project": "AB04-P2S",
     "plate": 1,
     "minutes": 36,
-    "grams": 8.03,
+    "grams": 7.96,
     "changes": 0,
     "support": false
   },
@@ -11,15 +11,15 @@
     "project": "AB04-P2S",
     "plate": 2,
     "minutes": 46,
-    "grams": 12.5,
+    "grams": 12.38,
     "changes": 0,
     "support": false
   },
   {
     "project": "AB04-P2S",
     "plate": 3,
-    "minutes": 80,
-    "grams": 30.43,
+    "minutes": 85,
+    "grams": 29.6,
     "changes": 0,
     "support": false
   },
@@ -50,7 +50,7 @@
   {
     "project": "AB04-P2S-AMS",
     "plate": 1,
-    "minutes": 67,
+    "minutes": 66,
     "grams": 25.6,
     "changes": 0,
     "support": false
@@ -66,8 +66,8 @@
   {
     "project": "AB04-P2S-AMS-White",
     "plate": 1,
-    "minutes": 67,
-    "grams": 25.6,
+    "minutes": 72,
+    "grams": 24.77,
     "changes": 0,
     "support": false
   },
