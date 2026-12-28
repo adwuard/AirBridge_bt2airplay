@@ -10,7 +10,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent/'bambu'))
-from build import CASE, JOBS, LABEL, NAMES, COLORS, project_colors, stl, triangles
+from build import CASE, JOBS, LABEL, NAMES, COLORS, GUIDE_COLOR, project_colors, stl, triangles
 
 
 def assembly(sma=False):
@@ -118,7 +118,7 @@ def plate_data():
                 center = (full.min(0)+full.max(0))/2
                 delta = np.array([x-128-center[0], y-128-center[1], 0])
                 groups.append([f'{num:02}', LABEL[num], src.name])
-                regions = [(src, "#D9EFFF" if num==28 else project_colors(name)[extruder-1])]
+                regions = [(src, GUIDE_COLOR if num == 28 and 'AMS' not in name else project_colors(name)[extruder-1])]
                 if num == 3 and 'AMS' in name:
                     regions = [(CASE/'plate-regions'/(n+'.stl'), c) for n,c in zip(NAMES, COLORS)]
                 for path, c in regions:

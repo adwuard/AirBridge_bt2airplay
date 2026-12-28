@@ -64,6 +64,14 @@
     "support": false
   },
   {
+    "project": "AB04-P2S-AMS",
+    "plate": 3,
+    "minutes": 13,
+    "grams": 0.32,
+    "changes": 0,
+    "support": false
+  },
+  {
     "project": "AB04-P2S-AMS-White",
     "plate": 1,
     "minutes": 72,
@@ -77,6 +85,14 @@
     "minutes": 84,
     "grams": 23.57,
     "changes": 31,
+    "support": false
+  },
+  {
+    "project": "AB04-P2S-AMS-White",
+    "plate": 3,
+    "minutes": 13,
+    "grams": 0.32,
+    "changes": 0,
     "support": false
   },
   {

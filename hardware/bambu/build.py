@@ -19,6 +19,8 @@ NAMES = ['Graphite', 'Blue', 'Ivory', 'Red']
 MACHINE = 'Bambu Lab P2S 0.4 nozzle'
 PROCESS = '0.20mm Standard @BBL P2S'
 FILAMENT = 'Generic PETG @BBL P2S'
+TRANSLUCENT = 'Bambu PETG Translucent @BBL P2S 0.4 nozzle'
+GUIDE_COLOR = '#D9EFFF'  # Preview tint for the clear guide, separate from opaque ivory.
 INVALID_NAME_CHARS = frozenset(r'<>:/\|?*"')
 
 
@@ -50,22 +52,27 @@ def preset(kind, name):
     return result
 
 
-def settings(n):
+def project_filaments(name):
+    return [FILAMENT] * 4 + [TRANSLUCENT] if 'AMS' in name else [FILAMENT]
+
+
+def settings(project_name):
     TMP.mkdir(exist_ok=True, parents=True)
     (TMP / 'data').mkdir(exist_ok=True)
     inputs = []
-    for kind, name in [('machine', MACHINE), ('process', PROCESS), ('filament', FILAMENT)]:
+    colors = project_colors(project_name)
+    profiles = [('machine', MACHINE), ('process', PROCESS)]
+    profiles.extend(('filament', name) for name in project_filaments(project_name))
+    for index, (kind, name) in enumerate(profiles):
         profile = preset(kind, name)
         key = {'machine': 'printer', 'process': 'print', 'filament': 'filament'}[kind]
         profile[key + '_settings_id'] = [name] if kind == 'filament' else name
-        for i in range(n if kind == 'filament' else 1):
-            if kind == 'filament':
-                profile['filament_colour'] = [COLORS[i]]
-                profile['default_filament_colour'] = [COLORS[i]]
-            file = TMP / f'{kind}{i}.json'
-            file.write_text(json.dumps(profile, indent=2))
-            inputs.append(str(file))
-    out = studio(f'presets{n}', '--load-settings', ';'.join(inputs[:2]),
+        if kind == 'filament':
+            profile['filament_colour'] = profile['default_filament_colour'] = [colors[index-2]]
+        file = TMP / f'{kind}{index}.json'
+        file.write_text(json.dumps(profile, indent=2))
+        inputs.append(str(file))
+    out = studio(f'presets{len(colors)}', '--load-settings', ';'.join(inputs[:2]),
                  '--load-filaments', ';'.join(inputs[2:]), '--export-3mf',
                  'seed.3mf', CASE / '01-shell.stl')
     with ZipFile(out / 'seed.3mf') as z:
@@ -86,13 +93,14 @@ TOOLS = ('04 选用 - 量块 + 备用键帽', [
     (18, 110, 136, 1), (18, 110, 120, 1), (13, 145, 141, 1), (14, 145, 115, 1), (24, 172, 141, 1), (25, 172, 115, 1), (26, 84, 142, 1), (27, 84, 115, 1)])
 STAND = ('05 选用 - 14° 桌托', [(17, 128, 128, 1)])
 GUIDE = ('06 后装 - 全窗导光件 透光 PETG', [(28,128,128,1)])
+AMS_GUIDE = ('03 导光柱 28 - PETG Translucent', [(28, 128, 128, 5)])
 SHELL = ('01 正式 - 壳体 + 29 OLED 加高托架', [(1, 128, 153, 1), (2, 128, 103, 1), (29,128,72,1)])
 WHITE = ('01 正式 - 象牙白壳体 + 29 OLED 加高托架', [(num,x,y,3) for num,x,y,_ in SHELL[1]])
 AMS = ('02 正式 - 四色面板 + 红色小件', [
     (3, 117, 128, 1), (4, 184, 141, 4), (12, 184, 113, 4), (23, 184, 90, 3)])
 RISER = ('补打 - 29 OLED 加高托架', [(29, 128, 128, 1)])
-JOBS = {'AB04-P2S': [FIT, USB, MONO, TOOLS, STAND, GUIDE], 'AB04-P2S-AMS': [SHELL, AMS],
-        'AB04-P2S-AMS-White': [WHITE, AMS], 'AB04-OLED-29': [RISER]}
+JOBS = {'AB04-P2S': [FIT, USB, MONO, TOOLS, STAND, GUIDE], 'AB04-P2S-AMS': [SHELL, AMS, AMS_GUIDE],
+        'AB04-P2S-AMS-White': [WHITE, AMS, AMS_GUIDE], 'AB04-OLED-29': [RISER]}
 LABEL = {29: 'OLED 加高托架 2.40 mm', 28: '全窗导光件 13.4 mm', 0: '通孔试片', 1: 'C 槽上壳', 2: '补口底盖', 3: '装饰面板', 4: 'SMA 双柱压片',
          26: '主键帽侧隙 0.3 mm', 27: '复位帽侧隙 0.3 mm',
          23: '复位帽 0.2 mm', 24: '复位帽 0.4 mm', 25: '复位帽 0.0 mm',
@@ -144,14 +152,12 @@ def origin(j, count):
 def project_colors(name):
     if name == 'AB04-OLED-29':
         return [COLORS[2]]
-    return COLORS if 'AMS' in name else COLORS[:1]
+    return COLORS + [GUIDE_COLOR] if 'AMS' in name else COLORS[:1]
 
 
 def project(name, plates, config):
     check_name(name)
     n = len(config['filament_colour'])
-    if name == 'AB04-OLED-29':
-        config['filament_colour'] = config['default_filament_colour'] = project_colors(name)
     config.update(curr_bed_type='Textured PEI Plate', wall_loops='3', wall_generator='arachne',
                   wipe_tower_x=['24'] * len(plates), wipe_tower_y=['184'] * len(plates),
                   filament_map=['1'] * n, filament_map_2=['1'] * n, filament_nozzle_map=['1'] * n,
@@ -178,7 +184,7 @@ def project(name, plates, config):
             offset[2] = -xyz[:, 2].min()
             loc = offset + origin(j, len(plates))
             regions = [full]
-            if num == 3 and n == 4:
+            if num == 3 and 'AMS' in name:
                 regions = [CASE / 'plate-regions' / (color+'.stl') for color in NAMES]
             oid = idx + len(regions) + 1
             meta = ET.SubElement(objects, 'object', id=str(oid))
@@ -243,9 +249,12 @@ def verify(dest, plates):
     with ZipFile(dest) as z:
         assert z.testzip() is None and not any('gcode' in f for f in z.namelist())
         cfg = json.loads(z.read('Metadata/project_settings.config'))
-        n = 4 if 'AMS' in dest.name else 1
+        n = len(project_filaments(dest.stem))
         assert cfg['filament_colour'] == project_colors(dest.stem) and cfg['filament_type'] == ['PETG'] * n
-        assert cfg['filament_settings_id'] == [FILAMENT] * n
+        assert cfg['filament_settings_id'] == project_filaments(dest.stem)
+        if 'AMS' in dest.stem:
+            assert plates[2] == AMS_GUIDE
+            assert cfg['filament_ids'][4] == preset('filament', TRANSLUCENT)['filament_id']
         assert cfg['printer_settings_id'] == MACHINE and cfg['print_settings_id'] == PROCESS
         assert cfg['curr_bed_type'] == 'Textured PEI Plate' and cfg['wall_loops'] == '3'
         assert cfg['layer_height'] == '0.2' and cfg['nozzle_diameter'] == ['0.4']
@@ -279,7 +288,7 @@ def verify(dest, plates):
                 shift = np.array([x, y, 0.]) - (full.min(0) + full.max(0)) / 2
                 shift[2] = 0
                 sources = [source_stl]
-                if num == 3 and n == 4:
+                if num == 3 and 'AMS' in dest.stem:
                     sources = [CASE / 'plate-regions' / (color+'.stl') for color in NAMES]
                     assert [field(p, 'extruder') for p in obj.findall('part')] == ['1','2','3','4']
                 for part, source in zip(parts, sources, strict=True):
@@ -308,7 +317,7 @@ if __name__ == '__main__':
     estimates = []
     for name, plates in JOBS.items():
         if not args.verify_only:
-            finish(project(name, plates, settings(4 if 'AMS' in name else 1)), plates)
+            finish(project(name, plates, settings(name)), plates)
         dest = HERE / (name + '.3mf')
         verify(dest, plates)
         if args.slice:
@@ -319,6 +328,10 @@ if __name__ == '__main__':
                 assert not plate['warning_message'], plate['warning_message']
                 assert len(plate['objects']) == len(layout)
                 assert len(plate['filaments']) == (4 if layout == AMS[1] else 1)
+                if layout == AMS_GUIDE[1]:
+                    filament, = plate['filaments']
+                    assert filament['id'] == 5 and filament['filament_id'] == preset('filament', TRANSLUCENT)['filament_id']
+                    assert plate['filament_change_times'] == 0
                 estimates.append(dict(project=name, plate=plate['id'],
                     minutes=round(plate['total_predication']/60),
                     grams=round(sum(f['total_used_g'] for f in plate['filaments']),2),

@@ -178,7 +178,7 @@ h3:first-child{margin-top:2px}
  <div class="head"><h2 id="listTitle">零件清单</h2><button id="showAll">全部显示</button></div>
  <div id="partFilter"><label><input type="checkbox" id="onlyPrint">只看打印件</label></div>
  <div id="bedForm" hidden>
-  <select id="project" aria-label="打印工程"><option value="8">白壳 · P2S + AMS</option><option value="6">黑壳 · P2S + AMS</option><option value="0">单色版 · P2S</option><option value="10">单独补打 · 29 OLED 加高托架</option></select>
+  <select id="project" aria-label="打印工程"></select>
   <select id="plate" aria-label="选择打印盘"></select>
   <div id="trayinfo"></div>
  </div>
@@ -203,6 +203,23 @@ const closeups={support:['D','29'],tie:['02','T','S']};
 const evaKeys=['H','E','S','M'];
 function selectedAssembly(){return state.white||state.mono?assembly:classic;}
 
+const panelNote='1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。';
+const guideNote='28 号导光柱单独打印，宽肩贴热床。使用 5 号 Bambu PETG Translucent。四槽 AMS 打完前两盘再换透明料，将 5 号映射到实际槽位。';
+const projects={
+  'AB04-P2S-AMS-White':['白壳 · P2S + AMS','01、02、29 均用 3 号象牙白。第 2 盘打四色面板，第 3 盘打透明导光柱。',panelNote,guideNote],
+  'AB04-P2S-AMS':['黑壳 · P2S + AMS','01、02、29 均为石墨色。第 2 盘打四色面板，第 3 盘打透明导光柱。',panelNote,guideNote],
+  'AB04-P2S':['单色版 · P2S',
+    '先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。',
+    '用实际 USB 线试插，试装卡扣。用 00 左侧试屏窗，右侧检查 12、23 号键帽滑动。',
+    '单色正式件七件，含 29 号 OLED 加高托架。上壳倒置，底盖卡扣朝上。',
+    '18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。',
+    '桌托已单独开启支撑。打印后清理接触面。',
+    '28 号全窗导光柱高 13.40 mm，宽肩朝下。换透明 PETG，按实际耗材选预设。已打 AMS 第 3 盘，无需重复打印。'],
+  'AB04-OLED-29':['单独补打 · 29 OLED 加高托架','仅补打 29 号加高托架一件，象牙白 PETG。已打 AMS 第 1 盘或单色第 3 盘，无需重复打印。']
+};
+for(const [name,[label]] of Object.entries(projects)){
+  $('project').add(new Option(label,data.beds.findIndex(b=>b.project===name)));
+}
 function firstBed() {
   const project=state.mono?'AB04-P2S':state.white?'AB04-P2S-AMS-White':'AB04-P2S-AMS';
   return data.beds.findIndex(b=>b.project===project);
@@ -365,8 +382,8 @@ function ui() {
   } else if(state.sma) {
     d.innerHTML='<div class="split"><strong>SMA 短棒天线</strong><button id="tail">查看尾线</button></div><div class="num">外露 48 mm · 棒身 Ø8 mm</div><p>SMA 公头采用对边 8 mm 的铜质六角螺母。先旋下天线，再提起上壳。蓝色为底盖，10.0 mm 补口与上壳 C 槽合成 Ø6.9 mm 圆孔。</p>';
   } else if(state.bed) {
-    d.innerHTML='<strong>'+data.beds[bedId].project+'.3mf</strong><p>'+
-    ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。用 00 左侧试屏窗，右侧检查 12、23 号键帽滑动。','单色正式件七件，含 29 号 OLED 加高托架。上壳倒置，底盖卡扣朝上。','18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','新版 28 号全窗导光件高 13.40 mm，宽肩朝下。两种壳色均需单独换透明或乳白透光 PETG。','与第 2 盘组合使用。01、02、29 均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。','01、02、29 均用 3 号象牙白。搭配第 2 盘，导光件另打单色第 6 盘。','白壳版共用四色面板。1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。','仅补打 29 号加高托架一件，象牙白 PETG。已打 AMS 第 1 盘或单色第 3 盘，无需重复打印。'][bedId]+'</p>';
+    const {project,plate}=data.beds[bedId];
+    d.innerHTML='<strong>'+project+'.3mf</strong><p>'+projects[project][plate]+'</p>';
   } else {
     const title=state.white?'象牙白机甲版':state.mono?'单色机甲版':'石墨黑经典版';
     d.innerHTML='<div class="split"><strong>AB-04 · '+title+'</strong><button id="tail">查看尾线</button></div><div class="num">94 × 40 × 20.4 mm</div><p>'+(groups===classic?'单侧装饰盲槽，沿用原版上壳。':'正面 8 道斜栅，背面 7 斜栅加 3 横孔。OLED 内口 23.20 × 12.40 mm。')+'装好短棒天线后总长约 142 mm。</p><button id="sideView">正面</button> <button id="backView">背面</button> <button id="oledView">OLED 屏窗</button>';
@@ -389,7 +406,7 @@ function ui() {
     b.onclick=state.evaView||state.closeup?()=>{resetScene();showLabels=true;ui();schedule();}:showEva;
     d.append(' ',b);
   }
-  if((!state.bed&&f==='P')||(state.bed&&bedId===3))d.insertAdjacentHTML('beforeend','<a href="AB04-Solder.html" style="font-size:13px;color:#195abd">双排针焊接图解与四角测量 ↗</a>');
+  if((!state.bed&&f==='P')||(state.bed&&data.beds[bedId].project==='AB04-P2S'&&data.beds[bedId].plate===4))d.insertAdjacentHTML('beforeend','<a href="AB04-Solder.html" style="font-size:13px;color:#195abd">双排针焊接图解与四角测量 ↗</a>');
   if($('tail'))$('tail').onclick=showTail;
   $('scaleText').textContent=state.bed?'P2S / 0.4 mm':state.sma?'合盖孔 Ø6.9 mm':state.usb?'USB-C / 21 + 22':'AB-04 / '+keys.filter(visible).length+' 组可见';
   $('message').textContent=keys.some(visible)?'':'零件已隐藏，点「全部显示」恢复';

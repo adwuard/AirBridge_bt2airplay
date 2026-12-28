@@ -4,7 +4,7 @@
 
 ![AB-04 象牙白机甲外壳、四色面板与铜质六角 SMA 短棒天线](hardware/front-1.png)
 
-**象牙白非对称版** · [背面](hardware/rear-1.png) · [OLED 屏窗](hardware/window-1.png) · [白壳 AMS 工程](hardware/bambu/AB04-P2S-AMS-White.3mf) · [单色试装与透光件](hardware/bambu/AB04-P2S.3mf) · [整机 BOM](hardware/BOM.xlsx) · [带图清单](hardware/BOM.html)
+**象牙白非对称版** · [背面](hardware/rear-1.png) · [OLED 屏窗](hardware/window-1.png) · [白壳 AMS 工程](hardware/bambu/AB04-P2S-AMS-White.3mf) · [单色与试装工程](hardware/bambu/AB04-P2S.3mf) · [整机 BOM](hardware/BOM.xlsx) · [带图清单](hardware/BOM.html)
 
 **首件打样版** · 机身 94 × 40 × 20.4 mm，含键帽高约 23 mm。示例短棒天线外露 48 mm，装好后全长约 142 mm。图中屏幕为测试画面。实物装配、射频性能和 HomePod 播放仍待验证。
 
@@ -43,14 +43,14 @@
 
 ## 3D 打印壳件
 
-[整机 BOM](hardware/BOM.xlsx) 首页列出 8 个打印件和 13 项采购与耗材。下表各件每台用 1 个。按白壳版备料，AMS 1 至 4 号依次为石墨黑、蓝、象牙白、红。
+[整机 BOM](hardware/BOM.xlsx) 首页列出 8 个打印件和 13 项采购与耗材。下表各件每台用 1 个。按白壳版备料，工程 1 至 4 号依次为石墨黑、蓝、象牙白、红，5 号为 Bambu PETG Translucent 无色透光料。
 
 | 打印盘 | 分件文件 | 用料 |
 |---|---|---|
 | 白壳 AMS 第 1 盘 | [01 机甲上壳](hardware/case/01-shell.stl)、[02 底盖](hardware/case/02-base.stl) | 3 号象牙白 PETG |
 | 白壳、黑壳 AMS 第 1 盘或单色第 3 盘 | [29 OLED 加高托架](hardware/case/29-OLED-saddle.stl) | 随壳色，白壳用 3 号象牙白 PETG |
 | 白壳 AMS 第 2 盘 | [03 一体装饰板](hardware/case/03-faceplate-4C.3mf)、[04 SMA 压片](hardware/case/04-SMA-key.stl)、[12 配置键帽](hardware/case/12-button-gap-0.2.stl)、[23 复位键帽](hardware/case/23-reset-gap-0.2.stl) | 四色面板、红色压片和配置键帽、象牙白复位键帽 |
-| 单色第 6 盘 | [28 加长导光件](hardware/case/28-light-guide.stl) | 透明或乳白透光 PETG，单独换料 |
+| 白壳、黑壳 AMS 第 3 盘或单色第 6 盘 | [28 加长导光柱](hardware/case/28-light-guide.stl) | AMS 工程 5 号透明 PETG，独立打印 |
 
 17 号桌托按需选用。试片、备用键帽和焊接工装见「打印与试装」页。另保留[石墨黑效果图](hardware/front-0.png)和[黑壳 AMS 工程](hardware/bambu/AB04-P2S-AMS.3mf)。
 
@@ -79,7 +79,7 @@
 ## 首件装配顺序
 
 1. **先试两端。** 单色第 1 盘试 SMA 法兰、压片和补口。第 2 盘用实物试屏窗、USB-C、卡扣和两颗键帽。上壳的 C 槽朝下，底盖向上补齐下半孔，两个壳件要配套使用。
-2. **打印主体和导光件。** 白壳版打印 AMS 第 1、2 盘。无 AMS 时可改打单色第 3 盘。两种方案都要另打单色第 6 盘的透光件。试放 29 号托架，核对孔距与屏板背面空间。
+2. **打印主体和导光件。** 白壳和黑壳 AMS 各有 3 盘。四槽 AMS 打完前两盘再换入透明料，打印第 3 盘时把工程 5 号映射到实际槽位。无 AMS 时打单色第 3、6 盘。试放 29 号托架，核对孔距与屏板背面空间。
 3. **先接尾线再叠板。** 断电扣好 IPEX，用定距条控制板间距，量净隙后在上板背面贴[方形泡棉](hardware/EVA-fit.svg)。先点焊两排各第 4、17 针，翻面固定另一端，抽出定距条后复测四角。最后焊 OLED。元件面朝上、USB-C 朝左时，J2 从左到右为 GND、3V3、SCL、SDA。
 4. **合盖后装天线。** 将法兰放进底盖，装好双柱压片，用 T18R 扎带松束两段同轴线后扣合上壳。手拧标准 SMA 公头的直式短棒天线，检查六角螺母能否自由旋转，再试按键回弹和 USB-C 插拔。
 
@@ -94,10 +94,10 @@
 |:---:|:---:|
 | ![第二条斜栅亮灯示意，其他四条保留盲槽](hardware/light-1.png) | ![导光件从上壳外插入，由装饰板固定宽肩](hardware/guide-1.png) |
 
-[28 号导光件](hardware/case/28-light-guide.stl)高 13.40 mm，出光端长 10.00 mm，覆盖 9.20 mm 长的完整内口。**请配套打印新版 01、03、28**。用单色第 6 盘单独换透明或乳白透光 PETG，约 11 分钟、0.33 g。灯光为示意，均匀度与串光需实测。
+[28 号导光件](hardware/case/28-light-guide.stl)高 13.40 mm，出光端长 10.00 mm，覆盖 9.20 mm 长的完整内口。**请配套打印新版 01、03、28**。AMS 第 3 盘仅含一根导光柱，预设 Bambu PETG Translucent，约 13 分钟、0.32 g。单色第 6 盘提供同一件，任选其一。灯光为示意，均匀度与串光需实测。
 
 ## 设计与验证
 
 参数化外壳见 [model.py](hardware/case/model.py)，PCB 布局见 [board.py](hardware/pcb/board.py)，3D 预览源文件见 [preview/](hardware/preview/)。[重建与检查说明](hardware/BUILD.md)列出了依赖和命令。
 
-已核对原理图、PCB 与 50 个器件孔，回读了 Gerber 和钻孔文件，并对 10 个外壳及试装打印盘、1 个托架补打盘和 1 个工装盘做过离线试切。按 [9 组板位偏移数据](hardware/AB04-gaps.csv)，键帽与开关的最小轴向余隙约 0.05 mm，USB-C 圆角最小余量约 0.066 mm。打印收缩、板翘和焊接误差都可能影响配合，请先试装。
+已核对原理图、PCB 与 50 个器件孔，回读了 Gerber 和钻孔文件，并对 12 个外壳及试装打印盘、1 个托架补打盘和 1 个工装盘做过离线试切。按 [9 组板位偏移数据](hardware/AB04-gaps.csv)，键帽与开关的最小轴向余隙约 0.05 mm，USB-C 圆角最小余量约 0.066 mm。打印收缩、板翘和焊接误差都可能影响配合，请先试装。
