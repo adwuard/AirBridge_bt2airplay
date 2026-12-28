@@ -153,7 +153,7 @@ h3:first-child{margin-top:2px}
    <button id="fit" title="恢复默认角度和缩放" aria-label="恢复视角"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg></button>
   </div>
   <div class="pair" id="style">
-   <button id="hardware" hidden>接头与压片</button><button id="antenna" hidden>短棒天线</button><button id="plug" hidden>试插线头</button><button id="mono">单色</button><button id="color">黑壳</button><button id="white">白壳</button>
+   <button id="hardware" hidden>接头与压片</button><button id="antenna" hidden>短棒天线</button><button id="plug" hidden>试插线头</button><button id="white">白壳</button><button id="color">黑壳</button><button id="mono">单色</button>
    <button id="labels"><svg class="optional" width="15" height="15" viewBox="0 0 20 20"><path d="M2 2h9l7 7-9 9-7-7Z"/><circle cx="6.5" cy="6.5" r="1.4"/></svg>标注</button>
   </div>
   <div class="pair" id="nextBed" hidden><button id="prev">上一盘</button><button id="next">下一盘</button></div>
@@ -174,7 +174,7 @@ h3:first-child{margin-top:2px}
  <div class="head"><h2 id="listTitle">零件清单</h2><button id="showAll">全部显示</button></div>
  <div id="partFilter"><label><input type="checkbox" id="onlyPrint">只看打印件</label></div>
  <div id="bedForm" hidden>
-  <select id="project" aria-label="打印工程"><option value="0">单色版 · P2S</option><option value="6">黑壳 · P2S + AMS</option><option value="8">白壳 · P2S + AMS</option></select>
+  <select id="project" aria-label="打印工程"><option value="8">白壳 · P2S + AMS</option><option value="6">黑壳 · P2S + AMS</option><option value="0">单色版 · P2S</option></select>
   <select id="plate" aria-label="选择打印盘"></select>
   <div id="trayinfo"></div>
  </div>
@@ -191,10 +191,14 @@ try {
 const data=/*GEOMETRY*/;
 const assembly=await unpack(data),smaGroups=await unpack(data.sma),usbGroups=await unpack(data.usb);
 const beds=await Promise.all(data.beds.map(unpack));
-const state={amount:86,zoom:1,hidden:new Set(),only:null,focus:null,mono:false,white:false,bed:false};
+const state={amount:86,zoom:1,hidden:new Set(),only:null,focus:null,mono:false,white:true,bed:false};
 const order=['03','28','01','12','23','04','02','29','D','H','P','M','S','A'];
 
-let mode='one',bedId=0,showLabels=true,groups=assembly,cam='iso',raf=0,timer=0,anim=0;
+function firstBed() {
+  const project=state.mono?'AB04-P2S':state.white?'AB04-P2S-AMS-White':'AB04-P2S-AMS';
+  return data.beds.findIndex(b=>b.project===project);
+}
+let mode='one',bedId=firstBed(),showLabels=true,groups=assembly,cam='iso',raf=0,timer=0,anim=0;
 let cells=[];
 const pressed=(node,v)=>node.setAttribute('aria-pressed',!!v);
 const option=(key,name)=>new Option(name,key);
@@ -467,11 +471,14 @@ $('plug').onclick=()=>{
 };
 $('labels').onclick=()=>{showLabels=!showLabels;ui();schedule();};
 for(const finish of ['mono','color','white']){
-  $(finish).onclick=()=>{state.mono=finish==='mono';state.white=finish==='white';ui();schedule();};
+  $(finish).onclick=()=>{state.mono=finish==='mono';state.white=finish==='white';bedId=firstBed();ui();schedule();};
 }
 $('showAll').onclick=()=>{clearSelection();ui();schedule();};
 $('reset').onclick=()=>{
-  resetScene();showLabels=true;state.mono=state.white=false;ui();schedule();
+  resetScene();showLabels=true;state.mono=false;state.white=true;
+  bedId=firstBed();
+  if(state.bed){groups=beds[bedId];updateBed();}
+  ui();schedule();
 };
 $('onlyPrint').onchange=e=>{
   clearSelection();if(e.target.checked)state.hidden=new Set(order.slice(8));ui();schedule();

@@ -51,7 +51,7 @@ def assembly(sma=False):
         yield group, color, xyz, get(prim['indices'], '<u4')
     if sma:
         # Invert the print transforms of the actual right-end coupons.
-        for num, key, color in [(19, '01', '343f51'), (20, '02', '2265cf')]:
+        for num, key, color in [(19, '01', 'f2f2ea'), (20, '02', '2265cf')]:
             v, ix = np.unique(triangles(stl(num)), axis=0, return_inverse=True)
             if num == 19:
                 v = v * [1, -1, -1] + [0, 0, 20.4]
@@ -63,7 +63,7 @@ def usb_trial():
     sys.path.insert(0, str(CASE))
     from electronics import devkit
     from model import USB_Z, USB_FACE, H, rect, usb, side, plug_body
-    for num, key, color in [(21, '01', '343f51'), (22, '02', '2265cf')]:
+    for num, key, color in [(21, '01', 'f2f2ea'), (22, '02', '2265cf')]:
         v, ix = np.unique(triangles(stl(num)), axis=0, return_inverse=True)
         if num == 21:
             v = v * [1, -1, -1] + [0, 0, H]

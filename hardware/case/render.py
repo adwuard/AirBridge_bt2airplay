@@ -6,8 +6,10 @@ mi.set_variant('llvm_ad_rgb')
 T=mi.ScalarTransform4f
 mode=sys.argv[1]
 Wpx=int(sys.argv[2]); samples=int(sys.argv[3])
-pal=int(sys.argv[4]) if len(sys.argv)>4 else 0
+pal=int(sys.argv[4]) if len(sys.argv)>4 else 1
 palette=[('252b3a','1355cb','f43232'),('f2f2ea','1355cb','f43232'),('172135','2954a6','dc1834')][pal]
+def housing(graphite):
+    return palette[0] if pal == 1 else graphite
 def rgb(h): return {'type':'rgb','value':[(v/255.)**2.2 for v in bytes.fromhex(h)]}
 def paint(h,kind=.36):
     if not kind: return {'type':'diffuse','reflectance':rgb(h)}
@@ -74,11 +76,11 @@ if mode=='guide':
             if cut:block=block^rect(LED_X,LED_Y+10,36,20,0,28)
             return (m^block).translate((-LED_X+(20 if cut else -20),6 if cut else -6,lift))
         suffix=str(cut)
-        add('wall'+suffix,place(top()),paint('323e50'))
-        add('optics'+suffix,place(diffuser(),0 if cut else 16.),paint("b6edff" if cut else "f2f6ff"))
+        add('wall'+suffix,place(top()),paint(housing('323e50')))
+        add('optics'+suffix,place(diffuser(),0 if cut else 16.),paint('78dcef' if cut else 'b3e3f4'))
         add('main'+suffix,place(parts()['pcb']),paint('151a24'))
         add('led'+suffix,place(parts()['rgb']),paint('e1fdff'))
-        add('floor'+suffix,place(base()),paint('252932'))
+        add('floor'+suffix,place(base()),paint(housing('252932')))
         if cut:
             for k,m in armor().items():
                 a0=place(m)
@@ -87,7 +89,7 @@ if mode=='guide':
     sys.exit(0)
 if mode=='seat':
     tray=base()
-    add('tray',tray-board_seat(),paint('303949'))
+    add('tray',tray-board_seat(),paint(housing('303949')))
     add('seats',board_seat(),paint('178ed9'))
     # No adhesive under the devkit.
     mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
@@ -107,7 +109,7 @@ if mode=='split':
     for ix in (-1,0,1):
         def place(m,lift=0):
             return m.translate((ix*17.15,ix*51.8,lift))
-        add('lid'+str(ix),place(top()^end,18 if ix==-1 else 0),paint('343f51'))
+        add('lid'+str(ix),place(top()^end,18 if ix==-1 else 0),paint(housing('343f51')))
         add('base'+str(ix),place(base()^end),paint('2265cf'))
         if ix==1:
             add('holder',place(saddle()),paint('e42a30'))
@@ -126,7 +128,7 @@ if mode=='lock':
         add('thread'+str(i),side(43.1+i*.62,SMA_Z+7,6.51,.31),metal('e0b25a'))
     add('socket',side(49.8,SMA_Z+7,4.75,.09),paint('faf3e5'))
     add('hole',side(49.89,SMA_Z+7,1.65,.08),paint('351d11'))
-    add('lower',base()^rect(36,0,28,50,-1,30),paint('232837'))
+    add('lower',base()^rect(36,0,28,50,-1,30),paint(housing('232837')))
     add('boot',side(30.53,SMA_Z+7,5.36,7.85),paint('181921'))
     add('wire',side(18,SMA_Z+7,1.13,13),paint('16191b'))
     im=mi.render(mi.load_dict(scene))
@@ -157,7 +159,7 @@ if mode not in ('board','inside','headers'):
             scene['rgb'+str(j)]={'type':'point','position':xyz,'intensity':{'type':'rgb','value':[.04,.86,1.9]}}
     add('key',cap().translate((0,0,z)),paint(palette[2],.29))
     add('rst',reset_cap().translate((0,0,z)),paint('f1f1e8',.36))
-if mode not in ('board','headers'):add('base',base(),paint(palette[0] if pal==1 else '171a24',.44))
+if mode not in ('board','headers'):add('base',base(),paint(housing('171a24'),.44))
 els=parts()
 if mode in ('board','inside','open','headers','usb'):
     for i,(h,objects) in enumerate(devkit().items()):

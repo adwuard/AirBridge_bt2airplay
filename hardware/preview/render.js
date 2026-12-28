@@ -112,7 +112,7 @@ function drawMesh(mesh,ctx,g,tx,ty,tz) {
   const full=!state.bed&&!state.sma&&!state.usb;
   const glowing=full && g.key==='28' && state.amount===0 && !state.only &&
     !state.hidden.has('M') && !state.hidden.has('03') && !state.hidden.has('01');
-  const color=glowing ? [36,225,250] : full && state.white && (g.key==='01'||g.key==='02') ? [242,242,234] :
+  const color=glowing ? [36,225,250] : full && state.white===false && !state.mono && (g.key==='01'||g.key==='02') ? [37,45,58] :
     full && state.mono && ['01','02','03','04','12','23','29'].includes(g.key) ? [39,47,60] : mesh.color;
   const active=state.focus===g.key&&!state.only;
   const faded=state.focus&&!active&&!state.only;

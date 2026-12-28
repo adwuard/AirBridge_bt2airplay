@@ -45,11 +45,11 @@ python hardware/preview/pack.py
 
 该命令读取 GLB、STL 和分盘数据，计算板组偏移下的间隙，更新 [AB04-3D.html](AB04-3D.html) 与 [AB04-gaps.csv](AB04-gaps.csv)。网页生成后可在本地打开。修改交互界面请编辑 [preview/](preview/) 中的模板、样式和脚本。
 
-如需重新渲染整机，另装 Mitsuba 3。示例参数依次为视角、宽度、每像素采样数和配色编号，最后一项改为 1 可渲染白壳。下方命令的输出将覆盖 `hardware/front-0.png`。
+如需重新渲染整机，另装 Mitsuba 3。示例参数依次为视角、宽度、每像素采样数和配色编号，默认配色 1 为象牙白，0 为石墨黑。下方命令将覆盖 `hardware/front-1.png`。
 
 ```sh
 python -m pip install 'mitsuba>=3.10,<4'
-python hardware/case/render.py front 1240 64 0
+python hardware/case/render.py front 1440 82 1
 ```
 
 ## 修改上板

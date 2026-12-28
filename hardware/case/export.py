@@ -80,7 +80,7 @@ if __name__=='__main__':
     items.append(('Demo screen','deffff',[rect(DISPLAY_X+(x-63.5)*.17,DISPLAY_Y+(31.5-y)*.17,
                  .161,.161,GLASS_TOP+.002,.007) for y in range(64) for x in range(128) if data[y//8,x]&(1<<(y%8))]))
     save('Stack.glb',items,[wire])
-    items+=[('Bottom','1d2431',[base()]),('Shell','242c39',[top()]),('SMA key','e03231',[saddle()]),
+    items+=[('Bottom','f2f2ea',[base()]),('Shell','f2f2ea',[top()]),('SMA key','e03231',[saddle()]),
             ('Keycap','e03231',[cap()]),('Reset cap','f2f2ea',[reset_cap()]),('RGB window','f0f6fc',[diffuser()])]
     palette=dict(blue='1856c8',graphite='202430',white='f2f2ea',red='e63137')
     for n,m in armor().items():items.append((n,palette[n.split('-')[1]],[m]))
