@@ -41,7 +41,7 @@ function initSection(groups,checks){
     {axis:1,pos:0,title:'整机中轴',brief:'板组定位与纵向空间',
      text:'从 USB-C 看向 SMA，屏幕与按键共用上板。中轴穿过上板的 U 形缺口，主板和上板的两排焊针见排针剖面。',
      metrics:[['主体长',94],['壳体高度',20.4],['含键帽总高',22.86]],
-     top:[[-34.85,16,'导光件'],[-6,18,'OLED'],[15,20,'配置键'],[50,13,'SMA 六角套']],
+     top:[[-34.85,16,'导光件'],[-6,18,'OLED'],[15,20,'配置键'],[26,12.5,'扎带'],[50,13,'SMA 六角套']],
      bottom:[[-43,7,'USB-C'],[-12,6.8,'ESP32'],[27,6.7,'同轴线'],[76,10.2,'天线 48 mm']]},
     {axis:0,pos:-7.27,title:'OLED 堆叠',brief:'先量屏幕总高',
      text:'玻璃距屏框 '+val(nominal.screen)+' mm，上抬 0.15 mm 后余 '+val(min.screen)+' mm。保留 J2 胶座，核对屏高。AA 按居中 21.76 × 10.88 mm 计算。',
@@ -73,10 +73,10 @@ function initSection(groups,checks){
      metrics:[['屏托高度',2.40],['托脚余隙',fixed.saddle,true],['跨焊点净空',fixed.tips]],
      top:[[-14.42,15.6,'定位凸台'],[-9.2,14.5,'屏托支脚'],[5.2,17.8,'玻璃边缘']],
      bottom:[[-12.7,9.6,'P2 排针'],[-6.84,8,'IPEX'],[12.7,9.6,'P1 排针']]},
-    {axis:1,pos:-6.84,title:'IPEX 与尾线',brief:'扣合高度按装配包络检查',
-     text:'虚线表示天线扣座和已扣合接头的预留包络，高度上界 Z 10.65 mm。实体细节为示意。先扣尾线再焊上板，检查同轴线是否碰焊脚和底座线桥。',
-     metrics:[['扣座上方',fixed.ipex],['线与底盖',fixed.wireBase],['线与焊点',fixed.wireSolder]],
-     top:[[-8,17.9,'OLED'],[4.8,9.9,'扣座包络'],[42,11,'法兰压片']],
+    {axis:1,pos:-6.84,title:'IPEX 与尾线',brief:'E7 · 上板背面单面背胶 EVA',
+     text:'青色方垫贴在上板背面，向 USB-C 偏 0.50 mm。示例含胶厚 '+val(checks.eva.free)+' mm，按实测净隙选厚。橙色虚线为硬件预留上界，余量 '+val(fixed.ipex)+' mm 仅供硬件避让。',
+     metrics:[['扣头到上板',fixed.plugGap],['装配压缩量',checks.eva.squeeze],['线与焊点',fixed.wireSolder]],
+     top:[[-8,17.9,'OLED'],[checks.eva.x,9.9,'E7 泡棉'],[42,11,'法兰压片']],
      bottom:[[-35,6.25,'BOOT'],[-7.7,7,'屏蔽罩'],[7.55,8.1,'压线套']]},
     {axis:0,pos:44,title:'SMA 双孔法兰',brief:'两根短柱防转，底盖挡退',
      text:'切过法兰与压片的两根短柱。两侧孔径 2.50 mm，短柱直径 2.05 mm。六角螺母对边 8 mm。装好后用手确认法兰不随天线转动。',
@@ -114,6 +114,8 @@ function initSection(groups,checks){
     if(name==='OLED Saddle')return '#c2ceea';
     if(name==='Antenna stub')return '#344356';
     if(name==='Coax')return '#1377dc';
+    if(name==='T18R cable tie')return '#202738';
+    if(name==='IPEX EVA')return '#13bcad';
     if(m.metal&&m.color[0]>m.color[1])return legend[5][1];
     return 'rgb('+m.color.join(',')+')';
   }

@@ -72,9 +72,12 @@ def assess():
         'wireBase': (m.cable(), tray),
         'wireSolder': (m.cable(), fillets),
         'ipex': (p['ufl'], p['upper']),
+        'plugGap': (m.ipex_plug(), p['upper']),
         'hex': (m.short_antenna()[0][-1], enclosure)
     }
-    return dict(samples=samples, minimum={k:min(row['gaps'][k] for row in samples)
+    eva=dict(x=m.EVA_X,y=m.EVA_Y,top=m.CARD_Z,free=m.EVA_FREE,tape=m.EVA_TAPE,
+             side=m.EVA_SIDE,squeeze=round(m.EVA_SQUEEZE,4))
+    return dict(eva=eva,samples=samples, minimum={k:min(row['gaps'][k] for row in samples)
                                           for k in pairs},
                 fixed={k:measure(a,b) for k,(a,b) in fixed.items()})
 

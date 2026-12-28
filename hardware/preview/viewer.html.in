@@ -75,7 +75,7 @@ h3:first-child{margin-top:2px}
 #detail strong{font-weight:600;font-size:15px}
 #detail p{margin:8px 0 0;color:var(--sub);font-size:13px;line-height:1.7}
 #detail .num{margin-top:7px;color:var(--blue)}
-#detail button{font-size:12px;background:var(--soft);color:var(--blue);font-weight:600;padding:5px 8px}
+#detail button{font-size:12px;background:var(--soft);color:var(--blue);font-weight:600;padding:5px 8px;margin-top:5px}
 #partFilter{padding:0 20px 11px;font-size:13px;color:var(--sub);border-bottom:1px solid #ebeff5;margin-bottom:12px}
 #partFilter label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 #bedForm{padding:0 18px 8px;display:grid;gap:8px}
@@ -92,6 +92,10 @@ h3:first-child{margin-top:2px}
  .foot .num{display:none}
  #viewports{margin:4px}
  .spread{gap:5px}
+}
+@media(min-width:751px) and (min-height:595px){
+ #groups{min-height:110px;overflow-y:auto}
+ #detail{flex-shrink:0;padding:14px 19px 16px}
 }
 @media(max-width:750px){
  header{height:auto;flex-wrap:wrap;gap:9px;padding:14px 14px 11px}
@@ -174,7 +178,7 @@ h3:first-child{margin-top:2px}
  <div class="head"><h2 id="listTitle">零件清单</h2><button id="showAll">全部显示</button></div>
  <div id="partFilter"><label><input type="checkbox" id="onlyPrint">只看打印件</label></div>
  <div id="bedForm" hidden>
-  <select id="project" aria-label="打印工程"><option value="8">白壳 · P2S + AMS</option><option value="6">黑壳 · P2S + AMS</option><option value="0">单色版 · P2S</option></select>
+  <select id="project" aria-label="打印工程"><option value="8">白壳 · P2S + AMS</option><option value="6">黑壳 · P2S + AMS</option><option value="0">单色版 · P2S</option><option value="10">单独补打 · 29 OLED 加高托架</option></select>
   <select id="plate" aria-label="选择打印盘"></select>
   <div id="trayinfo"></div>
  </div>
@@ -193,8 +197,10 @@ const assembly=await unpack(data),smaGroups=await unpack(data.sma),usbGroups=awa
 const classic=new Map(assembly),oldShell=(await unpack(data.classic)).get('01');
 classic.set('01',{...oldShell,id:assembly.get('01').id});
 const beds=await Promise.all(data.beds.map(unpack));
-const state={amount:86,zoom:1,hidden:new Set(),only:null,focus:null,mono:false,white:true,bed:false};
-const order=['03','28','01','12','23','04','02','29','D','H','P','M','S','A'];
+const state={amount:86,zoom:1,hidden:new Set(),only:null,focus:null,mono:false,white:true,bed:false,pad:data.checks.eva,evaView:false};
+const order=['03','28','01','12','23','04','02','29','D','H','P','M','S','A','E','T'];
+const closeups={support:['D','29'],tie:['02','T','S']};
+const evaKeys=['H','E','S','M'];
 function selectedAssembly(){return state.white||state.mono?assembly:classic;}
 
 function firstBed() {
@@ -215,6 +221,8 @@ function look(key) {
   $('camera').value=key;
 }
 function clearSelection() {
+  if(state.closeup||state.evaView)look('iso');
+  state.evaView=false;state.closeup=null;
   state.only=null;state.focus=null;state.hidden.clear();state.zoom=1;
 }
 function dataFor(key) {
@@ -253,13 +261,14 @@ function fillCameras() {
     return {canvas,key,label};
   });
 }
-function defaultCam(){return state.bed?'top':state.usb?(state.hidden.has('C')?'jack':'cable'):state.sma?'split':'iso';}
+function defaultCam(){return state.closeup||(state.evaView?'front':state.bed?'top':state.usb?(state.hidden.has('C')?'jack':'cable'):state.sma?'split':'iso');}
 function resetScene() {
   cancelAnimationFrame(anim);clearSelection();
   if(state.usb)state.hidden.add('C');
   state.amount=state.usb||state.sma?0:86;look(defaultCam());
 }
 function setMode(next) {
+  if((state.evaView||state.closeup)&&next!=='one'){resetScene();showLabels=true;}
   $('assemblyPage').hidden=next==='cut';
   $('cutPage').hidden=next!=='cut';
   if(next==='cut'){
@@ -321,17 +330,17 @@ function ui() {
   $('onlyPrint').checked=!state.bed&&order.slice(8).every(k=>state.hidden.has(k));
   pressed($('labels'),showLabels);pressed($('mono'),state.mono);pressed($('color'),!state.mono&&!state.white);pressed($('white'),state.white);
   const list=$('groups');list.replaceChildren();
-  const keys=state.bed?[...groups.keys()]:state.sma?['01','02','04','S','A']:state.usb?['01','02','M','C']:order;
+  const keys=state.bed?[...groups.keys()]:state.sma?['01','02','04','S','A']:state.usb?['01','02','M','C']:state.evaView?evaKeys:closeups[state.closeup]||order;
   pressed($('hardware'),visible('04')&&visible('S'));
   pressed($('antenna'),visible('A'));pressed($('plug'),visible('C'));
   const plugging=state.usb&&!state.hidden.has('C');
-  $('closed').textContent=plugging?'插入':'合拢';
-  $('open').textContent=plugging?'拔出':'拆解';
-  $('explode').setAttribute('aria-label',plugging?'插头拔出距离':'拆解程度');
+  $('closed').textContent=state.evaView?'轻压':plugging?'插入':'合拢';
+  $('open').textContent=state.evaView?'抬起':plugging?'拔出':'拆解';
+  $('explode').setAttribute('aria-label',state.evaView?'上板抬升距离':plugging?'插头拔出距离':'拆解程度');
   for(const k of keys){
     const [num,name]=dataFor(k);
-    if(!state.bed&&!state.sma&&!state.usb&&(k==='03'||k==='D')){
-      const heading=document.createElement('h3');heading.textContent=k==='03'?'打印件 · 7 必装 + 1 选配':'电子组件 · 6';list.append(heading);
+    if(!state.bed&&!state.sma&&!state.usb&&!state.evaView&&!state.closeup&&(k==='03'||k==='D')){
+      const heading=document.createElement('h3');heading.textContent=k==='03'?'打印件 · 8':'电子组件与辅料 · 8';list.append(heading);
     }
     const row=document.createElement('div'),pick=document.createElement('button'),vis=document.createElement('button');
     row.className='line'+(k===state.focus?' chosen':'')+(visible(k)?'':' dim');
@@ -346,19 +355,39 @@ function ui() {
     const s=dataFor(f);
     d.innerHTML='<div class="split"><strong>'+s[0]+' '+s[1]+'</strong><button id="isolate">'+(state.only?'返回全图':'单独查看')+'</button></div><div class="num">'+groups.get(f).size.join(' × ')+' mm</div><p>'+(state.bed?s[2]:s[5])+'</p>';
     $('isolate').onclick=()=>{state.only=state.only?null:f;state.zoom=1;ui();schedule();};
+  } else if(state.closeup){
+    const [code,name,,,,note]=specs[state.closeup==='support'?'29':'T'];
+    d.innerHTML='<strong>'+code+' · '+name+'</strong><p>'+note+'</p>';
+  } else if(state.evaView){
+    d.innerHTML='<strong>E7 · IPEX 防脱泡棉</strong><div class="num">5 × 5 mm　含胶厚 2.50 mm</div><p>向 USB-C 偏 0.50 mm 贴在上板背面。拖动查看泡棉回弹。示例净隙 2.32 mm，压缩 0.18 mm。实测后选厚。</p>';
   } else if(state.usb) {
     d.innerHTML='<strong>USB-C 双级收口</strong><div class="num">内孔 9.55 × 3.90 mm · R1.75</div><p>母座每边留 0.30 mm。外层让位 15.60 × 8.20 mm，开口中心离底 7 mm。'+(plugging?'拖动滑块试插 15 × 7.6 mm 示例线头。':'蓝色为底盖。「试插线头」可查看插拔过程。')+'</p>';
   } else if(state.sma) {
     d.innerHTML='<div class="split"><strong>SMA 短棒天线</strong><button id="tail">查看尾线</button></div><div class="num">外露 48 mm · 棒身 Ø8 mm</div><p>SMA 公头采用对边 8 mm 的铜质六角螺母。先旋下天线，再提起上壳。蓝色为底盖，10.0 mm 补口与上壳 C 槽合成 Ø6.9 mm 圆孔。</p>';
   } else if(state.bed) {
     d.innerHTML='<strong>'+data.beds[bedId].project+'.3mf</strong><p>'+
-    ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。用 00 左侧试屏窗，右侧检查 12、23 号键帽滑动。','单色正式件共六件。上壳倒置，底盖卡扣朝上。','29 号屏托按屏幕孔距选用。18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','新版 28 号全窗导光件高 13.40 mm，宽肩朝下。两种壳色均需单独换透明或乳白透光 PETG。','与第 2 盘组合使用。上下壳均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。','上下壳均用 3 号象牙白。搭配第 2 盘，导光件另打单色第 6 盘。','白壳版共用四色面板。1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。'][bedId]+'</p>';
+    ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。用 00 左侧试屏窗，右侧检查 12、23 号键帽滑动。','单色正式件七件，含 29 号 OLED 加高托架。上壳倒置，底盖卡扣朝上。','18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','新版 28 号全窗导光件高 13.40 mm，宽肩朝下。两种壳色均需单独换透明或乳白透光 PETG。','与第 2 盘组合使用。01、02、29 均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。','01、02、29 均用 3 号象牙白。搭配第 2 盘，导光件另打单色第 6 盘。','白壳版共用四色面板。1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。','仅补打 29 号加高托架一件，象牙白 PETG。已打 AMS 第 1 盘或单色第 3 盘，无需重复打印。'][bedId]+'</p>';
   } else {
     const title=state.white?'象牙白机甲版':state.mono?'单色机甲版':'石墨黑经典版';
     d.innerHTML='<div class="split"><strong>AB-04 · '+title+'</strong><button id="tail">查看尾线</button></div><div class="num">94 × 40 × 20.4 mm</div><p>'+(groups===classic?'单侧装饰盲槽，沿用原版上壳。':'正面 8 道斜栅，背面 7 斜栅加 3 横孔。OLED 内口 23.20 × 12.40 mm。')+'装好短棒天线后总长约 142 mm。</p><button id="sideView">正面</button> <button id="backView">背面</button> <button id="oledView">OLED 屏窗</button>';
     $('sideView').onclick=()=>showSide('grille');
     $('backView').onclick=()=>showSide('rear');
     $('oledView').onclick=()=>showSide('oled');
+  }
+  if(!state.bed&&!state.sma&&!state.usb&&!state.evaView&&!state.closeup){
+    for(const [key,parts] of Object.entries(closeups)){
+      if(f!==null&&!parts.includes(f))continue;
+      const b=document.createElement('button');b.id=key+'View';
+      b.textContent=key==='support'?'29 加高托架':'扎带与线桥';
+      b.onclick=()=>showSide(key);
+      d.append(' ',b);
+    }
+  }
+  if(state.evaView||state.closeup||(!state.usb&&!state.sma&&!state.bed&&(f===null||f==='H'||f==='E'||f==='S'))){
+    const b=document.createElement('button');b.id=state.closeup?'closeView':'evaView';
+    b.textContent=state.evaView||state.closeup?'返回整机':'IPEX 泡棉';
+    b.onclick=state.evaView||state.closeup?()=>{resetScene();showLabels=true;ui();schedule();}:showEva;
+    d.append(' ',b);
   }
   if((!state.bed&&f==='P')||(state.bed&&bedId===3))d.insertAdjacentHTML('beforeend','<a href="AB04-Solder.html" style="font-size:13px;color:#195abd">双排针焊接图解与四角测量 ↗</a>');
   if($('tail'))$('tail').onclick=showTail;
@@ -368,7 +397,16 @@ function ui() {
 }
 function showSide(key){
   cancelAnimationFrame(anim);setMode('one');clearSelection();
+  if(closeups[key]){
+    state.closeup=key;
+    state.hidden=new Set(order.filter(k=>!closeups[key].includes(k)));
+  }
   state.amount=0;showLabels=false;look(key);ui();schedule();
+}
+function showEva(){
+  cancelAnimationFrame(anim);setMode('one');clearSelection();
+  state.hidden=new Set(order.filter(k=>!evaKeys.includes(k)));
+  state.evaView=true;state.amount=0;showLabels=false;look('front');ui();schedule();
 }
 function showTail(){
   setMode('one');cancelAnimationFrame(anim);clearSelection();
@@ -376,7 +414,7 @@ function showTail(){
   state.amount=36;state.focus='S';look('tail');ui();schedule();
 }
 function updateSlider(){
-  const travel=state.usb?(state.hidden.has('C')?16:12):state.sma&&state.hidden.has('A')?20:0;
+  const travel=state.evaView?3:state.usb?(state.hidden.has('C')?16:12):state.sma&&state.hidden.has('A')?20:0;
   $('amount').value=travel?(state.amount*travel/100).toFixed(1)+' mm':Math.round(state.amount)+'%';$('explode').value=state.amount;
   pressed($('closed'),state.amount===0);pressed($('open'),state.amount===100);
 }
@@ -437,9 +475,11 @@ function draw(quick) {
   for(const {canvas,key,label} of cells){
     const s=key?{...state,az:views[key][1],el:views[key][2],zoom:1}:state;
     const detail=mode==='one'&&!state.only&&!state.amount&&!showLabels;
-    const crop=detail&&(cam==='oled'?[-6,-2.54,19,36,23]:
+    const crop=state.evaView&&!s.only?[state.pad.x+.8,state.pad.y,9.7+state.amount*.018,15,11.6]:
+      state.closeup&&!s.only&&!state.amount?(state.closeup==='support'?[-6,-2.54,16,36,32]:[26,2,7.5,30,23]):
+      detail&&(cam==='oled'?[-6,-2.54,19,36,23]:
       cam==='grille'||cam==='rear'?[0,0,10.8,96,36]:null);
-    label.textContent=views[key||cam]?.[0]||'自由视角';
+    label.textContent=state.evaView?'IPEX · 上板背面':views[key||cam]?.[0]||'自由视角';
     const w=canvas.clientWidth,h=canvas.clientHeight;
     const padX=annotated?Math.min(w*.155,w<590?56:148):w*.075;
     const padY=mode==='quad'?Math.min(38,h*.16):Math.min(28,h*.06);
@@ -465,7 +505,7 @@ function slide(to) {
 }
 $('closed').onclick=()=>slide(0);$('open').onclick=()=>slide(100);
 $('explode').oninput=e=>{cancelAnimationFrame(anim);state.amount=+e.target.value;updateSlider();schedule();};
-$('camera').onchange=e=>{look(e.target.value);schedule();};
+$('camera').onchange=e=>{const key=e.target.value;if(closeups[key])showSide(key);else{if(state.closeup||state.evaView){clearSelection();ui();}look(key);schedule();}};
 $('plus').onclick=()=>zoom(1.2);$('minus').onclick=()=>zoom(1/1.2);
 $('fit').onclick=()=>{look(defaultCam());schedule();};
 $('hardware').onclick=()=>{
@@ -508,8 +548,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode!=='cut')$('sho
 look('iso');setMode(['#cut','#sma','#usb','#quad','#beds'].includes(location.hash)?location.hash.slice(1):'one');
 function openDetail(){
   if(location.hash==='#cut')setMode('cut');
+  else if(location.hash==='#eva')showEva();
   else if(location.hash==='#tail')showTail();
-  else if(['#grille','#rear','#oled'].includes(location.hash))showSide(location.hash.slice(1));
+  else if(['#grille','#rear','#oled','#support','#tie'].includes(location.hash))showSide(location.hash.slice(1));
 }
 window.addEventListener('hashchange',openDetail);
 if(location.hash!=='#cut')openDetail();

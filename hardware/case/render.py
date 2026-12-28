@@ -53,6 +53,9 @@ elif mode=='rear': eye,aim,span,ratio=[25,221,56],[0,0,10.8],110,2.75
 elif mode=='window': eye,aim,span,ratio=[DISPLAY_X-30,DISPLAY_Y-95,214],[DISPLAY_X,DISPLAY_Y,19.5],38,1.64
 elif mode=='window-aa': eye,aim,span,ratio=[DISPLAY_X,DISPLAY_Y,214],[DISPLAY_X,DISPLAY_Y,19.5],38,1.64
 elif mode=='window-45': eye,aim,span,ratio=[DISPLAY_X,DISPLAY_Y-190,209.5],[DISPLAY_X,DISPLAY_Y,19.5],36,2.05
+elif mode=='eva':eye,aim,span,ratio=[-39,-215,47],[0,0,6.25],31,2.16
+elif mode=='tie':eye,aim,span,ratio=[158,-108,96],[26,2,7.5],32,1.48
+elif mode=='support':eye,aim,span,ratio=[0,-130,145],[0,0,3.4],67,2.12
 elif mode=='right': eye,aim,span,ratio=[118,-220,131],[ANT_LENGTH/2-4,0,12],114+ANT_LENGTH,2.05
 elif mode=='smahex':eye,aim,span,ratio=[128,-105,69],[51,0,SMA_Z],33,1.88
 elif mode=='open': eye,aim,span,ratio=[-112,-233,155],[0,0,52],139,1.
@@ -73,6 +76,49 @@ if mode.startswith('jig-'):
     import jig
     jig.illustrate(mode,add,paint,metal)
     mi.util.write_bitmap(str(HERE.parent/f'{mode}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    sys.exit(0)
+if mode=='support':
+    # Left: freestanding saddle. Right: the two locating tabs inside the
+    # lower holes of the inverted display. Hide the HMI for this view.
+    add('standalone',oled_saddle().translate((-16-DISPLAY_X,8-DISPLAY_Y,-CARD_Z-1.6)),paint('f2f2ea'))
+    def under(m):return m.translate((16-DISPLAY_X,-DISPLAY_Y,-GLASS_TOP)).rotate((180,0,0))
+    add('glass',under(oled_glass()),paint('090f1e'))
+    add('screen',under(oled_pcb()),paint('163b79'))
+    for label,color,objects in oled_details():
+        if label=='J2 housing':continue
+        add(label,[under(m) for m in objects],metal(color) if label in ('Pads','Ends','Rings','Flex pads') else paint(color))
+    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    sys.exit(0)
+if mode=='tie':
+    clip=rect(27,4,30,30,0,25)
+    add('tray',base()^clip,paint('f2f2ea'))
+    add('tie',cable_tie(),paint('242934',.36))
+    add('coax',cable()^clip,paint('215dcc'))
+    add('boot',side(33.56,SMA_Z,5.36,9.6)^clip,paint('161a20'))
+    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    sys.exit(0)
+if mode=='eva':
+    # Two local sections. The receptacle, mated plug and crimp stay fixed.
+    # Expose the gap by cutting the board edges back in front of the connector.
+    window=rect(IPEX_X+1,IPEX_Y+.4,13.4,6,PCB_Z-.1,10.)
+    for lifted in (True,False):
+        move=(-IPEX_X-1+(-7.65 if lifted else 7.65),-IPEX_Y,-PCB_Z)
+        def closeup(key,m,color,upper=False):
+            cut=m^window
+            if cut.is_empty():return
+            obj=cut.translate(move)
+            if upper and lifted:obj=obj.translate((0,0,2.1))
+            add(key+str(lifted),obj,metal(color) if color in ('dca54c','b8c1c6','bfc2bc') else paint(color,.55))
+        for i,(color,group) in enumerate(devkit().items()):
+            for j,m in enumerate(group):
+                lo=m.bounding_box()
+                if lo[3]>IPEX_X-5.7 and lo[0]<IPEX_X+7.7 and lo[1]<IPEX_Y+3.4:
+                    closeup(f'dev{i}-{j}',m,color)
+        for key,color,m in pigtail()[:3]:closeup(key,m,color)
+        closeup('hmi',upperpcb(),'254da2',True)
+        for key,color,m in eva_pad(free=lifted):closeup(key,m,color,True)
+    light(-3,-33,12,20,11,1.6)
+    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='guide':
     # Left: insert before mounting the face. Right: longitudinal section.
@@ -166,6 +212,7 @@ if mode not in ('board','inside','headers'):
     add('key',cap().translate((0,0,z)),paint(palette[2],.29))
     add('rst',reset_cap().translate((0,0,z)),paint('f1f1e8',.36))
 if mode not in ('board','headers'):add('base',base(),paint(housing('171a24'),.44))
+if mode not in ('board','headers','tail'):add('tie',cable_tie(),paint('242934',.36))
 els=parts()
 if mode in ('board','inside','open','headers','usb'):
     for i,(h,objects) in enumerate(devkit().items()):
@@ -181,6 +228,8 @@ if mode!='headers':add('keeper',saddle(),paint('ef2424'))
 if mode in ('inside','open','headers'):
     add('silkC',hmi_ink().translate((0,0,u)),paint('faf9f1'))
 add('upper',els['upper'].translate((0,0,u)),paint('16305e'))
+for key,color,m in eva_pad(free=u>0):
+    add(key,m.translate((0,0,u)),paint(color,.55))
 add('switch',els['switch'].translate((0,0,u)),paint('15171d'))
 add('reset-body',els['reset'].translate((0,0,u)),paint('161a22'))
 add('switch-contacts',[disc(x,y,12.8+u,1.8,.1) for x,y in switch_pins()],metal('dca54c'))

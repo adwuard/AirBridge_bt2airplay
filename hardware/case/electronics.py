@@ -29,8 +29,7 @@ def pigtail():
     x,y,z=route()[0]
     # The skirt fits around the fixed contact ring. The neck leaves the
     # centre of the plug at the same height as the 1.13 mm coax.
-    plug=disc(x,y,6.90,2.70,1.98,64)-disc(x,y,6.85,2.24,.60,64)
-    plug+=rect(x+1.45,y,2.70,1.55,z-.65,1.30,.14)
+    plug=ipex_plug()
     crimp=rect(x+3.24,y,1.12,1.46,z-.73,1.46,.10)-plug
     wire=cable()-rect(x,y,7.60,3,z-1,2)
     return [('Coax','235abe',wire),('IPEX plug','dca54c',plug),

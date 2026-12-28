@@ -75,15 +75,20 @@ if __name__=='__main__':
     save('OLED.glb',display+[('OLED strip',gold,j2_pins())])
     save('Light-guide.glb',[('RGB window','eff5fa',[diffuser()])])
     items.extend(display)
+    # Attach both foam and adhesive to the HMI, never to the removable coax.
+    pad=[(name,color,[solid]) for name,color,solid in eva_pad()]
+    hmi=[next(item for item in items if item[0]=='HMI-04'),*pad]
+    items.extend(pad)
     items.extend((label,color,[solid]) for label,color,solid in wire)
     data=np.frombuffer((HERE/'screen.raw').read_bytes()[1024:],np.uint8).reshape(8,128)
     items.append(('Demo screen','deffff',[rect(DISPLAY_X+(x-63.5)*OLED_PITCH,DISPLAY_Y+(31.5-y)*OLED_PITCH,
                  .161,.161,GLASS_TOP+.002,.007) for y in range(64) for x in range(128) if data[y//8,x]&(1<<(y%8))]))
-    save('Stack.glb',items,[wire])
-    items+=[('Bottom','f2f2ea',[base()]),('Shell','f2f2ea',[top()]),('SMA key','e03231',[saddle()]),
+    save('Stack.glb',items,[wire,hmi])
+    items+=[('Bottom','f2f2ea',[base()]),('T18R cable tie','292e39',[cable_tie()]),
+            ('Shell','f2f2ea',[top()]),('SMA key','e03231',[saddle()]),
             ('Keycap','e03231',[cap()]),('Reset cap','f2f2ea',[reset_cap()]),('RGB window','f0f6fc',[diffuser()])]
     palette=dict(blue='1856c8',graphite='202430',white='f2f2ea',red='e63137')
     for n,m in armor().items():items.append((n,palette[n.split('-')[1]],[m]))
     antenna=short_antenna()
     items.extend((label,color,[solid]) for label,color,solid in antenna)
-    save('AB04.glb',items,[wire,antenna])
+    save('AB04.glb',items,[wire,antenna,hmi])

@@ -79,20 +79,21 @@ FIT = ('01 试装 - SMA 下开口 + 补口', [
 USB = ('02 试装 - USB-C 9.55 × 3.90 + 卡扣', [
     (21, 93, 145, 1), (22, 129, 145, 1), (15, 162, 155, 1),
     (16, 162, 135, 1), (0, 128, 102, 1), (12, 184, 107, 1), (23, 184, 128, 1)])
-MONO = ('03 正式 - 单色全套', [
+MONO = ('03 正式 - 单色全套 + 29 OLED 加高托架', [
     (1, 116, 175, 1), (2, 116, 126, 1), (3, 116, 79, 1),
-    (4, 186, 147, 1), (12, 186, 110, 1), (23, 186, 87, 1)])
-TOOLS = ('04 选用 - 屏托 + 量块 + 备用键帽', [
-    (29, 128, 165, 1), (18, 110, 136, 1), (18, 110, 120, 1), (13, 145, 141, 1), (14, 145, 115, 1), (24, 172, 141, 1), (25, 172, 115, 1), (26, 84, 142, 1), (27, 84, 115, 1)])
+    (4, 186, 147, 1), (12, 186, 110, 1), (23, 186, 87, 1), (29, 188, 178, 1)])
+TOOLS = ('04 选用 - 量块 + 备用键帽', [
+    (18, 110, 136, 1), (18, 110, 120, 1), (13, 145, 141, 1), (14, 145, 115, 1), (24, 172, 141, 1), (25, 172, 115, 1), (26, 84, 142, 1), (27, 84, 115, 1)])
 STAND = ('05 选用 - 14° 桌托', [(17, 128, 128, 1)])
 GUIDE = ('06 后装 - 全窗导光件 透光 PETG', [(28,128,128,1)])
-SHELL = ('01 正式 - 壳体', [(1, 128, 153, 1), (2, 128, 103, 1)])
-WHITE = ('01 正式 - 象牙白壳体', [(num,x,y,3) for num,x,y,_ in SHELL[1]])
+SHELL = ('01 正式 - 壳体 + 29 OLED 加高托架', [(1, 128, 153, 1), (2, 128, 103, 1), (29,128,72,1)])
+WHITE = ('01 正式 - 象牙白壳体 + 29 OLED 加高托架', [(num,x,y,3) for num,x,y,_ in SHELL[1]])
 AMS = ('02 正式 - 四色面板 + 红色小件', [
     (3, 117, 128, 1), (4, 184, 141, 4), (12, 184, 113, 4), (23, 184, 90, 3)])
+RISER = ('补打 - 29 OLED 加高托架', [(29, 128, 128, 1)])
 JOBS = {'AB04-P2S': [FIT, USB, MONO, TOOLS, STAND, GUIDE], 'AB04-P2S-AMS': [SHELL, AMS],
-        'AB04-P2S-AMS-White': [WHITE, AMS]}
-LABEL = {29: 'OLED 免胶托架', 28: '全窗导光件 13.4 mm', 0: '通孔试片', 1: 'C 槽上壳', 2: '补口底盖', 3: '装饰面板', 4: 'SMA 双柱压片',
+        'AB04-P2S-AMS-White': [WHITE, AMS], 'AB04-OLED-29': [RISER]}
+LABEL = {29: 'OLED 加高托架 2.40 mm', 28: '全窗导光件 13.4 mm', 0: '通孔试片', 1: 'C 槽上壳', 2: '补口底盖', 3: '装饰面板', 4: 'SMA 双柱压片',
          26: '主键帽侧隙 0.3 mm', 27: '复位帽侧隙 0.3 mm',
          23: '复位帽 0.2 mm', 24: '复位帽 0.4 mm', 25: '复位帽 0.0 mm',
          12: '主键帽 0.2 mm', 13: '键帽 0.4 mm', 14: '键帽 0.0 mm',
@@ -140,9 +141,17 @@ def origin(j, count):
     return np.array([j % cols, -(j // cols), 0]) * (256 * 1.2)
 
 
+def project_colors(name):
+    if name == 'AB04-OLED-29':
+        return [COLORS[2]]
+    return COLORS if 'AMS' in name else COLORS[:1]
+
+
 def project(name, plates, config):
     check_name(name)
     n = len(config['filament_colour'])
+    if name == 'AB04-OLED-29':
+        config['filament_colour'] = config['default_filament_colour'] = project_colors(name)
     config.update(curr_bed_type='Textured PEI Plate', wall_loops='3', wall_generator='arachne',
                   wipe_tower_x=['24'] * len(plates), wipe_tower_y=['184'] * len(plates),
                   filament_map=['1'] * n, filament_map_2=['1'] * n, filament_nozzle_map=['1'] * n,
@@ -235,7 +244,7 @@ def verify(dest, plates):
         assert z.testzip() is None and not any('gcode' in f for f in z.namelist())
         cfg = json.loads(z.read('Metadata/project_settings.config'))
         n = 4 if 'AMS' in dest.name else 1
-        assert cfg['filament_colour'] == COLORS[:n] and cfg['filament_type'] == ['PETG'] * n
+        assert cfg['filament_colour'] == project_colors(dest.stem) and cfg['filament_type'] == ['PETG'] * n
         assert cfg['filament_settings_id'] == [FILAMENT] * n
         assert cfg['printer_settings_id'] == MACHINE and cfg['print_settings_id'] == PROCESS
         assert cfg['curr_bed_type'] == 'Textured PEI Plate' and cfg['wall_loops'] == '3'

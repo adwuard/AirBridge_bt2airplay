@@ -3,7 +3,7 @@
 const specs = {
   '03':['03','装饰面板', 56,0,103, '四色区域连成一片。试合键帽后，再用薄可移胶贴合上壳。'],
   '01':['01','机甲上壳', 40,0,77, '正面 8 道斜栅，背面 7 道斜栅和 3 个横孔。屏框内口 23.20 × 12.40 mm，R0.80。顶面贴热床，SMA 槽向下开口。'],
-  '29':['29','OLED 免胶托架',-9,0,27,'先将两枚短凸台插入屏板下方两孔。横梁落在上板上，避开背面阻容和下排焊脚。核对屏幕孔距后选用。'],
+  '29':['29','OLED 加高托架',-9,0,27,'AMS 第 1 盘，单色第 3 盘。两端支脚高 2.40 mm，短凸台对准屏板下侧两孔，孔距 23.44 mm。保留 J2 的 2.54 mm 胶座。'],
   '28':['28','全窗导光件', 42,-7,65,'总高 13.40 mm，出光端长 10.00 mm，覆盖第二条斜栅。配套新版 01 和 03。从上壳外插入，窄端朝 LED，宽肩落入浅槽，最后贴装饰板压住宽肩。使用单色第 6 盘单独换透明料。'],
   '12':['12','配置键帽', 33,-26,43, '红色键帽直径 9.4 mm，单边留 0.2 mm。从壳内装入，宽边留在内侧。'],
   '23':['23','复位键帽', 30,17,43, '白色键帽直径 5.0 mm，单边留 0.2 mm。短按松开重启，保留设置。两键都用 B3F-1000。'],
@@ -11,6 +11,8 @@ const specs = {
   '02':['02','补口底盖', -45,0,-39, '四边八处挡块、底部四托台和壳内四个限位柱共同固定板卡，无需粘胶。合盖前检查尾线和键帽，避免压线。'],
   D:['E1','OLED 屏幕', -6,0,38, 'SSD1306，背面布局为示例。保留 J2 的 2.54 mm 高胶座。背面普通区限高 1.90 mm，排针焊点区 1.20 mm。旋转查看背面阻容、排线和 29 号托架。'],
   H:['E2','HMI 上板', -10,0,17, 'HMI-04D · 65.5 × 30 mm。左侧缺口避让开发板接口。'],
+  T:['E8','尼龙自锁扎带',0,-25,7,'T18R，2.5 × 100 mm。横穿 02 线桥，圈住两段同轴线，锁头朝外。留松量，剪平余尾。拆机先剪开扎带。'],
+  E:['E7','IPEX 防脱泡棉', -10,0,17, '5 × 5 mm 单面背胶 EVA，贴 HMI 背面，中心从扣头向 USB-C 偏 0.50 mm。按实测净隙选厚。'],
   P:['E3','双排针', -15,0,4, '两排各 19 针，节距 2.54 mm。用两件 30 号定距条和 31 号底托定位。先点焊每排第 4 和第 17 针。'],
   M:['E4','ESP32 主板', -24,0,-11, 'WROVER-IE · USB-C 朝左。主板和上板之间留 6 mm 净空。'],
   S:['E5','SMA 尾线', 26,0,3, '左端 IPEX 扣头和压线套随蓝色同轴线移动。主板上只留焊接座。右端为双孔 SMA 法兰。'],
@@ -32,7 +34,8 @@ const usbSpecs = {
 const views = {
   iso:['轴测', 27, 24], split:['天线斜视', 27, 18], jack:['插口斜视', -77, 9], cable:['试插侧视', -36, 21], top:['俯视', 0, 90], front:['正视', 0, 0],
   left:['USB-C 端', -90, 0], right:['SMA 端', 90, 0], bottom:['仰视', 0, -90],
-  back:['后视', 180, 0], grille:['正面斜栅', -3, 10], rear:['背面斜栅', 174, 12], oled:['OLED 屏窗', 0, 90], tail:['尾线斜视', 12, 44]
+  back:['后视', 180, 0], grille:['正面斜栅', -3, 10], rear:['背面斜栅', 174, 12], oled:['OLED 屏窗', 0, 90], tail:['尾线斜视', 12, 44],
+  support:['OLED 加高托架',0,-65], tie:['扎带与线桥',46,34]
 };
 const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
 const dot=(v,x,y,z)=>v[0]*x+v[1]*y+v[2]*z;
@@ -90,8 +93,12 @@ function camera(groups,state,width,height,padding) {
     if(state.sma&&!state.hidden.has('A')) {
       k=g.key==='A'?Math.min(1,k*4):Math.max(0,(k-.25)/.75);
     }
-    const offset=s?[s[2]*k,s[3]*k,s[4]*k]:[0,0,0];
-    if(!state.bed&&!state.usb&&!state.sma&&(g.key==='M'||g.key==='S')) {
+    const mount=g.key==='E'?specs.H:s;
+    const offset=mount?[mount[2]*k,mount[3]*k,mount[4]*k]:[0,0,0];
+    if(state.evaView){
+      offset[0]=offset[1]=0;
+      offset[2]=['H','E'].includes(g.key)?3*k:0;
+    } else if(!state.bed&&!state.usb&&!state.sma&&(g.key==='M'||g.key==='S')) {
       // Separate axially by 2.1 mm before moving the harness sideways.
       offset[0]=s[2]*Math.max(0,(k-.15)/.85);
     }
@@ -116,12 +123,17 @@ function drawMesh(mesh,ctx,g,tx,ty,tz) {
   const full=!state.bed&&!state.sma&&!state.usb;
   const glowing=full && g.key==='28' && state.amount===0 && !state.only &&
     !state.hidden.has('M') && !state.hidden.has('03') && !state.hidden.has('01');
-  const color=glowing ? [36,225,250] : full && state.white===false && !state.mono && (g.key==='01'||g.key==='02') ? [37,45,58] :
+  const color=glowing ? [36,225,250] : full && state.white===false && !state.mono && ['01','02','29'].includes(g.key) ? [37,45,58] :
     full && state.mono && ['01','02','03','04','12','23','29'].includes(g.key) ? [39,47,60] : mesh.color;
   const active=state.focus===g.key&&!state.only;
   const faded=state.focus&&!active&&!state.only;
+  // The tape stays on HMI. Release compression over the first 0.18 mm
+  // of relative plug travel, without shifting the cable or receptacle.
+  const pad=mesh.name==='IPEX EVA'&&state.pad;
+  const lift=pad?Math.min(pad.squeeze,(state.evaView?3:specs.H[4]-specs.S[4])*state.amount/100):0;
+  const bond=pad?pad.top-pad.tape:0;
   for(let i=0;i<p.length;i+=3) {
-    const x=p[i],y=p[i+1],z=p[i+2];
+    const x=p[i],y=p[i+1],z=p[i+2]-(pad&&p[i+2]<bond-.001?lift:0);
     q[i]=tx+dot(U,x,y,z)*scale;
     q[i+1]=ty+dot(V,x,y,z)*scale;
     q[i+2]=tz+dot(W,x,y,z)*scale;

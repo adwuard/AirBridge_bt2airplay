@@ -72,6 +72,7 @@ def verify():
     obstacles={k:p[k] for k in ('pcb','module','ufl','battery','en','boot','rgb',
                                'typec','upper','rails','switch','reset')}
     obstacles.update(j2=m.j2_body(),coax=m.cable(),**{'J2 stems':sum(m.j2_pins(),M())})
+    obstacles['EVA']=sum((part for _,_,part in m.eva_pad(free=True)),M())
     for label,z,h in [('top joints',12.80,1.35),('bottom joints',2.25,1.35)]:
         obstacles[label]=sum((disc(x,y,z,2.40,h,32) for x,y in m.pinxy()),M())
     obstacles['switch leads']=sum((disc(x,y,8.9,2.4,2.3,32) for x,y in m.switch_pins()),M())
@@ -125,7 +126,7 @@ def verify():
             assert (item-sweep).volume()<1e-6
         assert TOE+STROKE>15
     # Parts on the underside of the HMI must not catch when dropping over the pins.
-    for name in ('upper','switch','reset','switch leads','J2 stems'):
+    for name in ('upper','switch','reset','switch leads','J2 stems','EVA'):
         for z in np.arange(0,5.01,.5):
             for rail in gs:clear(obstacles[name].translate((0,0,z)),rail,name,z)
     print('Both faces seated, four corners supported, 9 mm outward removal clear')
@@ -161,6 +162,8 @@ def illustrate(mode,add,paint,metal):
         if name.startswith('IPEX'):put(name,obj,col,False,col=='dca54c')
     put('loose-coax',m.side(8.55,8.15,1.13,27.).translate((0,-6.84,0)),'17559a')
     put('upper',m.upperpcb(),'184388',True)
+    for name,color,part in m.eva_pad(free=opened):
+        put(name,part,color,True)
     put('legend',m.hmi_ink(),'faf9f0',True)
     put('J2',m.j2_body(),'161a22',True)
     put('J2-pins',m.j2_pins(),'dca54c',True,True)

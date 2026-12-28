@@ -39,19 +39,20 @@
 
 先用单色第 2 盘的 [00 试片](hardware/case/00-fit-check.stl)对准实际亮屏。玻璃上方名义间隙 0.26 mm，板组上抬后只剩 0.11 mm。扣盖前请[实测叠高](hardware/Sections.md)，避免压到玻璃。
 
-**从上一版白壳升级只需重打 [01 上壳](hardware/case/01-shell.stl)**。白壳 AMS 第 1 盘同时放有 02 底盖，已有底盖时只选择 01。单色第 3 盘也使用机甲上壳。石墨黑 AMS 保留[原版单侧盲槽](hardware/case/classic/01-shell.stl)。
+**已有上一版机甲白壳**，可保留 01 上壳。只缺屏托时打开 [29 号单件补打工程](hardware/bambu/AB04-OLED-29.3mf)，约 9 分钟、0.17 g。要装标准扎带，另打带横向线桥的 [02 底盖](hardware/case/02-base.stl)。单色第 3 盘也使用机甲上壳。石墨黑 AMS 保留[原版单侧盲槽](hardware/case/classic/01-shell.stl)。
 
 ## 3D 打印壳件
 
-[整机 BOM](hardware/BOM.xlsx) 首页列出 7 个必装打印件和 12 项采购与耗材。下表各件每台用 1 个。按白壳版备料，AMS 1 至 4 号依次为石墨黑、蓝、象牙白、红。
+[整机 BOM](hardware/BOM.xlsx) 首页列出 8 个打印件和 13 项采购与耗材。下表各件每台用 1 个。按白壳版备料，AMS 1 至 4 号依次为石墨黑、蓝、象牙白、红。
 
 | 打印盘 | 分件文件 | 用料 |
 |---|---|---|
 | 白壳 AMS 第 1 盘 | [01 机甲上壳](hardware/case/01-shell.stl)、[02 底盖](hardware/case/02-base.stl) | 3 号象牙白 PETG |
+| 白壳、黑壳 AMS 第 1 盘或单色第 3 盘 | [29 OLED 加高托架](hardware/case/29-OLED-saddle.stl) | 随壳色，白壳用 3 号象牙白 PETG |
 | 白壳 AMS 第 2 盘 | [03 一体装饰板](hardware/case/03-faceplate-4C.3mf)、[04 SMA 压片](hardware/case/04-SMA-key.stl)、[12 配置键帽](hardware/case/12-button-gap-0.2.stl)、[23 复位键帽](hardware/case/23-reset-gap-0.2.stl) | 四色面板、红色压片和配置键帽、象牙白复位键帽 |
 | 单色第 6 盘 | [28 加长导光件](hardware/case/28-light-guide.stl) | 透明或乳白透光 PETG，单独换料 |
 
-17 号桌托和 29 号 OLED 托架按需选用。试片、备用键帽和焊接工装见「打印与试装」页。另保留[石墨黑效果图](hardware/front-0.png)和[黑壳 AMS 工程](hardware/bambu/AB04-P2S-AMS.3mf)。
+17 号桌托按需选用。试片、备用键帽和焊接工装见「打印与试装」页。另保留[石墨黑效果图](hardware/front-0.png)和[黑壳 AMS 工程](hardware/bambu/AB04-P2S-AMS.3mf)。
 
 ## 备料与打样
 
@@ -63,12 +64,24 @@
 | 打印外壳 | [白壳 AMS](hardware/bambu/AB04-P2S-AMS-White.3mf) · [单色与试装 6 盘](hardware/bambu/AB04-P2S.3mf) · [分件 STL](hardware/case/) | Bambu Studio 选择「打开为工程」。预设为 P2S、0.4 mm 喷嘴、PETG |
 | 定位与焊接 | [工装 1 盘](hardware/bambu/AB04-Solder.3mf) · [焊接图解](hardware/AB04-Solder.html) | 30 号定距条两件，31 号底托一件。图解需与同目录的三张工装图一起下载 |
 
+## OLED 加高托架和尾线固定
+
+![29 号加高托架单件与装在 OLED 背面的效果](hardware/support-1.png)
+
+**29 号在整机 BOM 第 9 行。** 白壳 AMS 第 1 盘中，底盖下方的横梁可单独选中打印。两端支脚高 2.40 mm，凸台对准屏板下侧两孔，孔距 23.44 mm。J2 保留 2.54 mm 高胶座，支脚与屏板背面留 0.14 mm。装好后复核玻璃高度。
+
+| 02 底盖 · 尼龙自锁扎带 | HMI 背面 · 方形 EVA 轻压 IPEX |
+|:---:|:---:|
+| ![扎带横穿线桥，松束两段同轴线](hardware/tie-1.png) | ![上板抬起和装入后泡棉与扣头的位置](hardware/eva-1.png) |
+
+[离线装配预览](hardware/AB04-3D.html)中可切换「29 加高托架」「扎带与线桥」「IPEX 泡棉」。泡棉含胶厚 2.50 mm 仅为本模型试配值，实装先测扣头与上板间的净隙。
+
 ## 首件装配顺序
 
 1. **先试两端。** 单色第 1 盘试 SMA 法兰、压片和补口。第 2 盘用实物试屏窗、USB-C、卡扣和两颗键帽。上壳的 C 槽朝下，底盖向上补齐下半孔，两个壳件要配套使用。
-2. **打印主体和导光件。** 白壳版打印 AMS 第 1、2 盘。无 AMS 时可改打单色第 3 盘。两种方案都要另打单色第 6 盘的透光件。屏托按实际 OLED 背面空间选配。
-3. **先接尾线再叠板。** 断电扣好 IPEX，用定距条控制板间距。先点焊两排各第 4、17 针，翻面固定另一端，抽出定距条后复测四角。最后焊 OLED。元件面朝上、USB-C 朝左时，J2 从左到右为 GND、3V3、SCL、SDA。
-4. **合盖后装天线。** 将法兰放进底盖，装好双柱压片，整理同轴线后扣合上壳。手拧标准 SMA 公头的直式短棒天线，检查六角螺母能否自由旋转，再试按键回弹和 USB-C 插拔。
+2. **打印主体和导光件。** 白壳版打印 AMS 第 1、2 盘。无 AMS 时可改打单色第 3 盘。两种方案都要另打单色第 6 盘的透光件。试放 29 号托架，核对孔距与屏板背面空间。
+3. **先接尾线再叠板。** 断电扣好 IPEX，用定距条控制板间距，量净隙后在上板背面贴[方形泡棉](hardware/EVA-fit.svg)。先点焊两排各第 4、17 针，翻面固定另一端，抽出定距条后复测四角。最后焊 OLED。元件面朝上、USB-C 朝左时，J2 从左到右为 GND、3V3、SCL、SDA。
+4. **合盖后装天线。** 将法兰放进底盖，装好双柱压片，用 T18R 扎带松束两段同轴线后扣合上壳。手拧标准 SMA 公头的直式短棒天线，检查六角螺母能否自由旋转，再试按键回弹和 USB-C 插拔。
 
 | USB-C 分层开孔 | SMA 铜质六角接头 |
 |:---:|:---:|
@@ -87,4 +100,4 @@
 
 参数化外壳见 [model.py](hardware/case/model.py)，PCB 布局见 [board.py](hardware/pcb/board.py)，3D 预览源文件见 [preview/](hardware/preview/)。[重建与检查说明](hardware/BUILD.md)列出了依赖和命令。
 
-已核对原理图、PCB 与 50 个器件孔，回读了 Gerber 和钻孔文件，并对 10 个外壳及试装打印盘和 1 个工装盘做过离线试切。按 [9 组板位偏移数据](hardware/AB04-gaps.csv)，键帽与开关的最小轴向余隙约 0.05 mm，USB-C 圆角最小余量约 0.066 mm。打印收缩、板翘和焊接误差都可能影响配合，请先试装。
+已核对原理图、PCB 与 50 个器件孔，回读了 Gerber 和钻孔文件，并对 10 个外壳及试装打印盘、1 个托架补打盘和 1 个工装盘做过离线试切。按 [9 组板位偏移数据](hardware/AB04-gaps.csv)，键帽与开关的最小轴向余隙约 0.05 mm，USB-C 圆角最小余量约 0.066 mm。打印收缩、板翘和焊接误差都可能影响配合，请先试装。

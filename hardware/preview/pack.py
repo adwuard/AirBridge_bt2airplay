@@ -10,7 +10,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent/'bambu'))
-from build import CASE, JOBS, LABEL, NAMES, COLORS, stl, triangles
+from build import CASE, JOBS, LABEL, NAMES, COLORS, project_colors, stl, triangles
 
 
 def assembly(sma=False):
@@ -32,6 +32,8 @@ def assembly(sma=False):
         '03': [n['name'] for n in scene['nodes'] if n['name'][0].isdigit() and '-' in n['name']],
         '01': ['Shell'], '28': ['RGB window'], '02': ['Bottom'], '04': ['SMA key'], '12': ['Keycap'], '23': ['Reset cap'],
         '29': ['OLED Saddle'],
+        'T': ['T18R cable tie'],
+        'E': ['IPEX EVA', 'EVA adhesive'],
         'D': ['SSD1306', 'Demo screen']+[n['name'] for n in scene['nodes'] if n['name'].startswith('OLED ') and n['name']!='OLED Saddle'],
         'H': ['HMI-04', 'HMI legend', 'Annuli', 'Switch', 'Reset switch', 'Switch shields', 'Switch pads', 'Switch pins'], 'P': ['2x19 insulators', '38 pins'],
         'M': [n['name'] for n in scene['nodes'] if n['name'].startswith('WROVER-IE ')],
@@ -116,7 +118,7 @@ def plate_data():
                 center = (full.min(0)+full.max(0))/2
                 delta = np.array([x-128-center[0], y-128-center[1], 0])
                 groups.append([f'{num:02}', LABEL[num], src.name])
-                regions = [(src, "#D9EFFF" if num==28 else COLORS[extruder-1])]
+                regions = [(src, "#D9EFFF" if num==28 else project_colors(name)[extruder-1])]
                 if num == 3 and 'AMS' in name:
                     regions = [(CASE/'plate-regions'/(n+'.stl'), c) for n,c in zip(NAMES, COLORS)]
                 for path, c in regions:

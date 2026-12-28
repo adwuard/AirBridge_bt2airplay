@@ -469,9 +469,57 @@ def base():
     a+=usb_land(False)
     a-=port()
     a+=sma_tongue()
-    # Cable anchor. A loose tie passes perpendicular to the coax.
-    a+=rect(26,0,4,9,SEAM-.15,3.65,.7)-rect(26,0,6,4,SEAM,2)
+    # Open at both Y ends so the strap can cross under the X-directed cable.
+    a+=tie_bridge()
     return a
+
+# T18R 111-01910. Trimmed tail, approximate pawl, head height and teeth.
+TIE_X,TIE_W,TIE_T=26.,2.5,1.
+TUNNEL_W,TUNNEL_H=3.40,2.
+def tie_bridge():
+    return (rect(TIE_X,0,6.4,4.2,SEAM-.15,3.65,.45)
+            -rect(TIE_X,0,TUNNEL_W,6,SEAM,TUNNEL_H))
+
+def cable_tie():
+    # YZ section: pass through the bridge, surround both coax runs and
+    # return through the head on the front side of the loop.
+    width=7.6
+    low,high=SEAM+TUNNEL_H/2,12.5
+    def contour(delta):
+        r=1.9+delta/2
+        return CS.square((width+delta-2*r,high-low+delta-2*r),center=True).offset(r,quality=64)
+    ring=(contour(TIE_T)-contour(-TIE_T)).translate((0,(low+high)/2))
+    ring-=CS.square((3.6,5),center=True).translate((-3.8,high+.7))
+    tail=-width/2
+    strap=ring.extrude(TIE_W).rotate((90,0,90)).translate((TIE_X-TIE_W/2,0,0))
+    strap+=rect(TIE_X,tail,TIE_W,TIE_T,10.35,4.45)
+    head=rect(TIE_X,tail,4.45,4.80,10.60,3.80,.46)
+    head-=rect(TIE_X,tail,2.92,1.36,10.35,4.6,.12)
+    head-=M.batch_hull([rect(TIE_X,tail,w,d,z,.02,.12)
+                        for z,w,d in [(14.02,2.92,1.36),(14.44,3.62,2.)]])
+    strap+=head
+    for z in np.arange(5.3,14.8,.57):
+        strap-=rect(TIE_X,tail+TIE_T/2,1.76,.24,z,.22)
+    for z in np.arange(5.3,10.45,.57):
+        strap-=rect(TIE_X,-tail-TIE_T/2,1.76,.24,z,.22)
+    for y in np.arange(-1.23,1.6,.57):
+        strap-=rect(TIE_X,y,1.76,.22,high-.62,.24)
+    return strap
+
+def check_tie(lid,plate,assembly):
+    tie=cable_tie()
+    assert tie.status()==Error.NoError and len(tie.decompose())==1
+    feed=rect(TIE_X,0,TIE_W,12,SEAM+(TUNNEL_H-TIE_T)/2,TIE_T)
+    assert feed.min_gap(plate,1)>.44
+    for name,part in assembly.items():
+        assert (tie^part).volume()<1e-6,('tie',name)
+    gaps=[tie.min_gap(p,8) for p in (plate,cable(),lid)]
+    print('T18R to bridge, coax, lid (mm)',*[round(g,3) for g in gaps])
+    assert gaps[0]>.24 and gaps[1]>.5 and gaps[2]>1
+    for x,y in switch_pins():
+        assert tie.min_gap(disc(x,y,8.9,2.4,2.3),6)>1.
+    for dz in np.linspace(0,22,23):
+        assert (tie^lid.translate((0,0,dz))).volume()<1e-6
 def flange():
     body=usb(F_BACK,SMA_Z,F_WIDTH,F_HEIGHT,F_THICK,1.3)
     for sign in (-1,1):
@@ -556,13 +604,69 @@ def saddle(dia=2.05):
             side(F_BACK+.98,SMA_Z,dia,.02),side(F_BACK+1.24,SMA_Z,dia-.50,.01)])
         a+=pin.translate((0,sign*F_PITCH/2,0))
     return a
+# The clearance cylinder is a keep-out for rigid parts, not the plug surface.
+IPEX_X,IPEX_Y,IPEX_CABLE_Z=4.8,-6.84,8.15
+IPEX_TOP,IPEX_D,IPEX_LIMIT=8.88,2.70,10.65
+EVA_SIDE,EVA_FREE,EVA_TAPE=5.,2.50,.10   # free thickness includes single-sided tape
+EVA_X,EVA_Y=IPEX_X-.50,IPEX_Y  # shift toward USB to stay off the strain relief
+EVA_GAP=CARD_Z-IPEX_TOP
+EVA_SQUEEZE=EVA_FREE-EVA_GAP
+
+def ipex_plug():
+    x,y=IPEX_X,IPEX_Y
+    cap=disc(x,y,6.90,IPEX_D,IPEX_TOP-6.90,64)-disc(x,y,6.85,2.24,.60,64)
+    return cap+rect(x+1.45,y,2.70,1.55,IPEX_CABLE_Z-.65,1.30,.14)
+
+def eva_pad(free=False):
+    # Both layers stay with the underside of HMI-04D. Only the foam shortens.
+    # A flat compressed face is a visualization, not a foam constitutive model.
+    bottom=CARD_Z-EVA_FREE if free else IPEX_TOP
+    bond=CARD_Z-EVA_TAPE
+    return [('IPEX EVA','16b8aa',rect(EVA_X,EVA_Y,EVA_SIDE,EVA_SIDE,bottom,bond-bottom)),
+            ('EVA adhesive','ffbd59',rect(EVA_X,EVA_Y,EVA_SIDE,EVA_SIDE,bond,EVA_TAPE))]
+
+def check_eva(assembly):
+    # Evaluate the actual seated example. The conservative tall-plug keep-out
+    # is a different configuration and would require a much thinner pad.
+    assert 0<EVA_TAPE<EVA_GAP<EVA_FREE
+    foam,adhesive=[obj for _,_,obj in eva_pad()]
+    plug=ipex_plug()
+    pad=foam+adhesive
+    assert abs(plug.bounding_box()[-1]-IPEX_TOP)<1e-6
+    assert abs(pad.bounding_box()[-1]-CARD_Z)<1e-6
+    assert abs(pad.bounding_box()[2]-IPEX_TOP)<1e-6
+    assert abs(eva_pad(True)[0][2].bounding_box()[2]-(CARD_Z-EVA_FREE))<1e-6
+    for name,solid in assembly.items():
+        if name!='ufl':
+            assert (pad^solid).volume()<1e-6,('EVA',name)
+    # Check uncompressed overhangs as well as the contact patch. The square
+    # must cover the full cap and land on FR-4 even after placement error.
+    free=eva_pad(True)[0][-1]+adhesive
+    cap=disc(IPEX_X,IPEX_Y,IPEX_TOP-.02,IPEX_D,.02,64)
+    assert (cap-plug).volume()<1e-6
+    crimp=rect(IPEX_X+3.24,IPEX_Y,1.12,1.46,IPEX_CABLE_Z-.73,1.46,.10)
+    coax=cable()-rect(IPEX_X,IPEX_Y,7.6,3,IPEX_CABLE_Z-1,2)
+    for dx in (-.20,0,.20):
+        for dy in (-.20,0,.20):
+            test=free.translate((dx,dy,0))
+            assert (cap-test).volume()<1e-6
+            assert (adhesive.translate((dx,dy,EVA_TAPE))-assembly['upper']).volume()<1e-6
+            assert test.min_gap(crimp,3)>.47 and test.min_gap(coax,4)>1.59
+            assert test.min_gap(assembly['module'],1)>.19
+            for x,y in switch_pins():
+                assert test.min_gap(disc(x,y,8.90,2.4,2.30),5)>.5
+    print('EVA square / crimp / shield (mm)',EVA_SIDE,round(free.min_gap(crimp,3),2),
+          round(free.min_gap(assembly['module'],1),2))
+    print('EVA gap / free / compression (mm)',round(EVA_GAP,2),EVA_FREE,round(EVA_SQUEEZE,2),
+          'foam strain %',round(100*EVA_SQUEEZE/(EVA_FREE-EVA_TAPE),2))
+
 def route():
     # 100 mm overall estimate. Oval service loop, low entry, high exit.
     from math import pi,cos,sin
-    points=[(4.8,-6.84,8.15),(8.5,-6.84,8.15)]
+    points=[(IPEX_X,IPEX_Y,IPEX_CABLE_Z),(8.5,IPEX_Y,IPEX_CABLE_Z)]
     for t in np.linspace(0,1,21)[1:]:
         u=t*t*(3-2*t)
-        points.append((8.5+16.5*t,-6.84*(1-u),8.15-1.45*u))
+        points.append((8.5+16.5*t,IPEX_Y*(1-u),IPEX_CABLE_Z-1.45*u))
     r,left,right=7.1,26.3,29.3
     for i in range(2):
         for a in np.linspace(-pi/2+i*pi,pi/2+i*pi,37):
@@ -665,7 +769,7 @@ def parts():
     return {
         'pcb':main,
         'module':rect(-5.9,0,31.4,18,PCB_Z+1.6,.9)+rect(-9.14,0,23.14,16.5,6.09,2.41),
-        'ufl':disc(4.8,-6.84,6.1,4,4.55),
+        'ufl':disc(IPEX_X,IPEX_Y,6.1,4,IPEX_LIMIT-6.1),
         'battery':rect(-24,0,4.4,9,5.2,5),
         'en':rect(-35.15,7.4,3.8,3.8,5.2,2.2),
         'boot':rect(-35.15,-7.4,3.8,3.8,5.2,2.2),
@@ -757,6 +861,8 @@ if __name__=='__main__':
     check_side_details(lid)
     check_end_fits(lid,plate)
     assembly={'lid':lid,'base':plate,'cap':cap(),'reset cap':reset_cap(),**armor(),**parts()}
+    check_eva(assembly)
+    check_tie(lid,plate,assembly)
     for index,(name,a) in enumerate(assembly.items()):
         for other,b in list(assembly.items())[index+1:]:
             overlap=(a^b).volume()
