@@ -77,7 +77,7 @@ if __name__=='__main__':
     items.extend(display)
     items.extend((label,color,[solid]) for label,color,solid in wire)
     data=np.frombuffer((HERE/'screen.raw').read_bytes()[1024:],np.uint8).reshape(8,128)
-    items.append(('Demo screen','deffff',[rect(DISPLAY_X+(x-63.5)*.17,DISPLAY_Y+(31.5-y)*.17,
+    items.append(('Demo screen','deffff',[rect(DISPLAY_X+(x-63.5)*OLED_PITCH,DISPLAY_Y+(31.5-y)*OLED_PITCH,
                  .161,.161,GLASS_TOP+.002,.007) for y in range(64) for x in range(128) if data[y//8,x]&(1<<(y%8))]))
     save('Stack.glb',items,[wire])
     items+=[('Bottom','f2f2ea',[base()]),('Shell','f2f2ea',[top()]),('SMA key','e03231',[saddle()]),

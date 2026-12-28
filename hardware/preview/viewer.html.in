@@ -352,11 +352,13 @@ function ui() {
     d.innerHTML='<div class="split"><strong>SMA 短棒天线</strong><button id="tail">查看尾线</button></div><div class="num">外露 48 mm · 棒身 Ø8 mm</div><p>SMA 公头采用对边 8 mm 的铜质六角螺母。先旋下天线，再提起上壳。蓝色为底盖，10.0 mm 补口与上壳 C 槽合成 Ø6.9 mm 圆孔。</p>';
   } else if(state.bed) {
     d.innerHTML='<strong>'+data.beds[bedId].project+'.3mf</strong><p>'+
-    ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。将 12、23 两个键帽放进 00 试片右侧检查滑动。','单色正式件共六件。上壳倒置，底盖卡扣朝上。','29 号屏托按屏幕孔距选用。18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','新版 28 号全窗导光件高 13.40 mm，宽肩朝下。两种壳色均需单独换透明或乳白透光 PETG。','与第 2 盘组合使用。上下壳均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。','上下壳均用 3 号象牙白。搭配第 2 盘，导光件另打单色第 6 盘。','白壳版共用四色面板。1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。'][bedId]+'</p>';
+    ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。用 00 左侧试屏窗，右侧检查 12、23 号键帽滑动。','单色正式件共六件。上壳倒置，底盖卡扣朝上。','29 号屏托按屏幕孔距选用。18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','新版 28 号全窗导光件高 13.40 mm，宽肩朝下。两种壳色均需单独换透明或乳白透光 PETG。','与第 2 盘组合使用。上下壳均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。','上下壳均用 3 号象牙白。搭配第 2 盘，导光件另打单色第 6 盘。','白壳版共用四色面板。1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。'][bedId]+'</p>';
   } else {
     const title=state.white?'象牙白机甲版':state.mono?'单色机甲版':'石墨黑经典版';
-    d.innerHTML='<div class="split"><strong>AB-04 · '+title+'</strong><button id="tail">查看尾线</button></div><div class="num">94 × 40 × 20.4 mm</div><p>'+(groups===classic?'单侧装饰盲槽，沿用原版上壳。':'双侧斜栅贯通，圆环和导槽内凹 0.60 mm。')+'装好短棒天线后总长约 142 mm。</p><button id="sideView">合拢看侧壁</button>';
-    $('sideView').onclick=showSide;
+    d.innerHTML='<div class="split"><strong>AB-04 · '+title+'</strong><button id="tail">查看尾线</button></div><div class="num">94 × 40 × 20.4 mm</div><p>'+(groups===classic?'单侧装饰盲槽，沿用原版上壳。':'正面 8 道斜栅，背面 7 斜栅加 3 横孔。OLED 内口 23.20 × 12.40 mm。')+'装好短棒天线后总长约 142 mm。</p><button id="sideView">正面</button> <button id="backView">背面</button> <button id="oledView">OLED 屏窗</button>';
+    $('sideView').onclick=()=>showSide('grille');
+    $('backView').onclick=()=>showSide('rear');
+    $('oledView').onclick=()=>showSide('oled');
   }
   if((!state.bed&&f==='P')||(state.bed&&bedId===3))d.insertAdjacentHTML('beforeend','<a href="AB04-Solder.html" style="font-size:13px;color:#195abd">双排针焊接图解与四角测量 ↗</a>');
   if($('tail'))$('tail').onclick=showTail;
@@ -364,9 +366,9 @@ function ui() {
   $('message').textContent=keys.some(visible)?'':'零件已隐藏，点「全部显示」恢复';
   updateSlider();
 }
-function showSide(){
+function showSide(key){
   cancelAnimationFrame(anim);setMode('one');clearSelection();
-  state.amount=0;showLabels=false;look('grille');ui();schedule();
+  state.amount=0;showLabels=false;look(key);ui();schedule();
 }
 function showTail(){
   setMode('one');cancelAnimationFrame(anim);clearSelection();
@@ -434,11 +436,14 @@ function draw(quick) {
   $('tags').replaceChildren();
   for(const {canvas,key,label} of cells){
     const s=key?{...state,az:views[key][1],el:views[key][2],zoom:1}:state;
+    const detail=mode==='one'&&!state.only&&!state.amount&&!showLabels;
+    const crop=detail&&(cam==='oled'?[-6,-2.54,19,36,23]:
+      cam==='grille'||cam==='rear'?[0,0,10.8,96,36]:null);
     label.textContent=views[key||cam]?.[0]||'自由视角';
     const w=canvas.clientWidth,h=canvas.clientHeight;
     const padX=annotated?Math.min(w*.155,w<590?56:148):w*.075;
     const padY=mode==='quad'?Math.min(38,h*.16):Math.min(28,h*.06);
-    const frame=render(canvas,groups,s,quick,[padX,padY]);
+    const frame=render(canvas,groups,crop?{...s,crop}:s,quick,[padX,padY]);
     if(annotated&&!quick)annotate(frame);
   }
 }
@@ -501,9 +506,13 @@ $('prev').onclick=()=>changeBed((bedId+beds.length-1)%beds.length);
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode!=='cut')$('showAll').click();});
 look('iso');setMode(['#cut','#sma','#usb','#quad','#beds'].includes(location.hash)?location.hash.slice(1):'one');
-window.addEventListener('hashchange',()=>{if(location.hash==='#cut')setMode('cut')});
-if(location.hash==='#tail')showTail();
-if(location.hash==='#grille')showSide();
+function openDetail(){
+  if(location.hash==='#cut')setMode('cut');
+  else if(location.hash==='#tail')showTail();
+  else if(['#grille','#rear','#oled'].includes(location.hash))showSide(location.hash.slice(1));
+}
+window.addEventListener('hashchange',openDetail);
+if(location.hash!=='#cut')openDetail();
 new ResizeObserver(schedule).observe($('viewports'));
 } catch(err) {
   $('message').textContent='模型载入失败，请用新版 Safari、Chrome 或 Edge 打开。';console.error(err);

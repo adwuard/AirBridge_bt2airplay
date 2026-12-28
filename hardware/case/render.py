@@ -47,8 +47,12 @@ elif mode=='guide':eye,aim,span,ratio=[-62,-180,126],[0,0,18],86,1.68
 elif mode=='seat':eye,aim,span,ratio=[-42,-74,198],[-2,0,4],118,1.88
 elif mode=='light': eye,aim,span,ratio=[-50,-54,165],[-32,0,21],34,1.53
 elif mode=='reset': eye,aim,span,ratio=[-8,-54,184],[13.9,4.6,20.6],33,1.42
-elif mode=='front': eye,aim,span,ratio=[-54,-215,140],[ANT_LENGTH/2-4,0,12],115+ANT_LENGTH,2.08
-elif mode=='grille': eye,aim,span,ratio=[-12,-221,48],[0,0,10.8],106,2.95
+elif mode=='front': eye,aim,span,ratio=[-54,-215,242],[ANT_LENGTH/2-4,0,12],115+ANT_LENGTH,2.08
+elif mode in ('grille','marked'): eye,aim,span,ratio=[-12,-221,48],[0,0,10.8],106,2.95
+elif mode=='rear': eye,aim,span,ratio=[25,221,56],[0,0,10.8],110,2.75
+elif mode=='window': eye,aim,span,ratio=[DISPLAY_X-30,DISPLAY_Y-95,214],[DISPLAY_X,DISPLAY_Y,19.5],38,1.64
+elif mode=='window-aa': eye,aim,span,ratio=[DISPLAY_X,DISPLAY_Y,214],[DISPLAY_X,DISPLAY_Y,19.5],38,1.64
+elif mode=='window-45': eye,aim,span,ratio=[DISPLAY_X,DISPLAY_Y-190,209.5],[DISPLAY_X,DISPLAY_Y,19.5],36,2.05
 elif mode=='right': eye,aim,span,ratio=[118,-220,131],[ANT_LENGTH/2-4,0,12],114+ANT_LENGTH,2.05
 elif mode=='smahex':eye,aim,span,ratio=[128,-105,69],[51,0,SMA_Z],33,1.88
 elif mode=='open': eye,aim,span,ratio=[-112,-233,155],[0,0,52],139,1.
@@ -56,7 +60,8 @@ elif mode=='board':eye,aim,span,ratio=[-72,-142,211],[-17,0,6.1],68,1.61
 elif mode=='usb':eye,aim,span,ratio=[-202,-29,38],[-45,0,9.2],45,1.72
 elif mode=='headers':eye,aim,span,ratio=[-67,-170,98],[-12,0,17],83,1.45
 else:eye,aim,span,ratio=[113,-205,180],[3,0,12],125,1.70
-scene['sensor']={'type':'orthographic','to_world':T().look_at(origin=eye,target=aim,up=[0,0,1])@T().scale(span/2),'sampler':{'type':'independent','sample_count':samples},'film':{'type':'hdrfilm','width':Wpx,'height':int(Wpx/ratio),'rfilter':{'type':'gaussian','stddev':.72}}}
+up=[0,1,0] if mode=='window-aa' else [0,0,1]
+scene['sensor']={'type':'orthographic','to_world':T().look_at(origin=eye,target=aim,up=up)@T().scale(span/2),'sampler':{'type':'independent','sample_count':samples},'film':{'type':'hdrfilm','width':Wpx,'height':int(Wpx/ratio),'rfilter':{'type':'gaussian','stddev':.72}}}
 scene['ambient']={'type':'constant','radiance':{'type':'rgb','value':[.36,.37,.4]}}
 light(-55,-65,130,85,65,2.15)
 light(85,90,65,52,65,2.1)
@@ -203,7 +208,11 @@ for i in range(4):
 if mode=='headers':
     mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
-if mode in ('front','right','stand','smahex','grille'):
+if mode=='marked':
+    from markings import surfaces
+    for key,ink,solid in surfaces():
+        add('decal'+key,solid,paint(ink))
+if mode in ('front','right','stand','smahex','grille','rear','marked'):
     for label,color,solid in short_antenna():
         add(label,solid,metal(color) if color==ANT_COPPER else paint(color,.36))
 if mode!='open':
@@ -211,8 +220,9 @@ if mode!='open':
     points=[]
     for y in range(64):
         for x in range(128):
-            if data[y//8,x] & (1<<(y%8)):
-                points.append(rect(DISPLAY_X+(x-63.5)*.17,DISPLAY_Y+(31.5-y)*.17,.163,.163,GLASS_TOP+.004,.001))
+            border=mode in ('window-aa','window-45') and (x in (0,127) or y in (0,63))
+            if border or data[y//8,x] & (1<<(y%8)):
+                points.append(rect(DISPLAY_X+(x-63.5)*OLED_PITCH,DISPLAY_Y+(31.5-y)*OLED_PITCH,.163,.163,GLASS_TOP+.004,.001))
     add('face',M.batch_boolean(points,__import__('manifold3d').OpType.Add),paint('dbfeff',0))
 if mode=='stand':add('stand',stand(),paint('d3d6db'))
 s=mi.load_dict(scene)

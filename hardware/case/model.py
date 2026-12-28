@@ -52,7 +52,11 @@ F_FACE=47.-WALL
 F_BACK=F_FACE-F_THICK
 F_KEY=F_BACK-2.
 
-VIEW_W,VIEW_D=25.2,15.6
+GLASS_W,GLASS_D=25.6,16.
+OLED_PITCH=.17
+AA_W,AA_D=128*OLED_PITCH,64*OLED_PITCH
+VIEW_W,VIEW_D,VIEW_R=23.20,12.40,.80
+RIM_Z=H-1.20
 CLIP_X=(-31.,28.)
 OUTLINE=[(-47,-16.5),(-39,-20),(39,-20),(47,-12),(47,12),(39,20),(-38,20),(-47,16.5)]
 def rect(x,y,w,d,z,h,r=0):
@@ -231,90 +235,178 @@ def hold_downs():
     return solid
 # Side elevation coordinates are (X,Z). Cut towards the outside from the
 # floor of each recess so the retaining faces inside the 2.2 mm wall stay put.
-GRILLE_Z = 10.4
-VENT_PITCH, VENT_WIDTH = 2.82, 1.44
-VENT_HEIGHTS = (5.6, 7.4, 8.4, 8.4, 5.0)
-GROOVE_DEPTH = .60
+VENT_PITCH, VENT_WIDTH = 2.95, 1.52
+GROOVE_DEPTH = .56
 
-def vent_profiles():
-    # Match the angle of the five slits on the faceplate. Horizontal ends
-    # leave just the slot width to bridge with the shell printed upside down.
-    slope = np.tan(np.radians(-LED_A))
-    for i, height in enumerate(VENT_HEIGHTS):
-        x = 8.30 + i * VENT_PITCH
-        for sign in (-1, 1):
-            yield CS.hull_points(np.array([
-                (sign*(x + slope*dz + dx), GRILLE_Z + dz)
-                for dx in (-VENT_WIDTH/2, VENT_WIDTH/2)
-                for dz in (-height/2, height/2)]))
+def vent_profiles(rear=False):
+    # (X,Z) in the assembly frame. The front bank follows the LED slit.
+    # On the back the main bank is higher, with a separate three-slot port.
+    start, z, count, height, lean = ((-4.8,10.9,7,8.,-14) if rear
+                                    else (-17.2,9.7,8,8.3,-LED_A))
+    slope = np.tan(np.radians(lean))
+    for i in range(count):
+        x = start + i*VENT_PITCH
+        yield CS.hull_points(np.array([
+            (x + slope*dz + dx, z + dz)
+            for dx in (-VENT_WIDTH/2,VENT_WIDTH/2)
+            for dz in (-height/2,height/2)]))
+    if rear:
+        for i in range(3):
+            yield CS.square((3.8,1.5),center=True).translate((-16.7,7.+2.9*i))
 
-def channel(points, width=.96):
-    # Bevel the mouth of the groove. The shallow floor is an unbroken web.
+def pocket(points, depth=.65, bevel=.22):
+    # A flat floor with a sloping rim. Points describe a convex floor.
+    face = CS.hull_points(np.array(points,dtype='d'))
+    rim = face.offset(bevel+.03,JoinType.Miter)
+    return M.batch_hull([face.extrude(.02).translate((0,0,-depth)),
+                         rim.extrude(.01).translate((0,0,.03))])
+
+def channel(points, width=.72):
+    # Scribed joints terminate at the edge of a panel or at another joint.
     tool = M()
-    for a,b in zip(points, points[1:]):
+    for a,b in zip(points,points[1:]):
         tool += M.batch_hull([
-            disc(x, y, z, w, .01, 16)
+            disc(x,y,z,w,.01,12)
             for x,y in (a,b)
-            for z,w in ((-GROOVE_DEPTH,width-.36),(-.18,width-.36),(.03,width+.06))])
+            for z,w in ((-GROOVE_DEPTH,width-.25),(.03,width+.04))])
     return tool
 
-def side_details():
-    cuts = M()
-    for vent in vent_profiles():
-        # Keep the throat parallel. Only the last 0.16 mm flares outwards.
-        cuts += vent.extrude(WALL+.2).translate((0,0,-WALL-.2))
-        cuts += M.batch_hull([vent.extrude(.02).translate((0,0,-.18)),
-                              vent.offset(.20, JoinType.Miter).extrude(.01).translate((0,0,.04))])
-    # Split annulus around a recessed hexagonal boss. It and the smaller
-    # end bosses are integral details, with no holes for extra hardware.
-    hub = CS.circle(5.3,64) - CS.circle(4.30,64)
-    hub -= CS.square((12,1.8),center=True)
-    hub += CS.circle(3.18,48) - CS.circle(2.15,6)
-    hub += CS.circle(.91,20)
-    engraving = hub.translate((0,GRILLE_Z))
-    # The descending shoulder runs between the last vent and the latch pocket.
-    wing = channel([(3.8,15.9),(7.6,15.9),(9,16.7),(20.0,16.7),
-                    (23.5,13.2),(35.55,13.2),(37.3,14.95)])
-    wing += channel([(4.7,5.4),(5.9,4.2),(18.6,4.2),(23.4,9.0),(27.2,9.0)])
-    wing += channel([(21.9,4.2),(24.5,6.8),(27.5,6.8)])
-    cuts += wing + wing.mirror((1,0,0))
-    for sign in (-1,1):
-        engraving += (CS.circle(2.60,40)-CS.circle(1.60,6)).translate((sign*31.4,9.0))
-    cuts += engraving.extrude(GROOVE_DEPTH+.1).translate((0,0,-GROOVE_DEPTH))
-    return cuts.rotate((90,0,0)).translate((0,-D/2,0))
+def intake(rear):
+    profiles = list(vent_profiles(rear))
+    tool = M()
+    # One recessed surround per bank, with a chamfer matching the top trim.
+    banks = [profiles[:7],profiles[7:]] if rear else [profiles]
+    for bank in banks:
+        frame = CS.batch_hull(bank).offset(.72,JoinType.Miter)
+        tool += M.batch_hull([frame.extrude(.02).translate((0,0,-.46)),
+                              frame.offset(.48,JoinType.Miter).extrude(.01).translate((0,0,.03))])
+    for vent in profiles:
+        tool += vent.extrude(WALL+.2).translate((0,0,-WALL-.2))
+        tool += M.batch_hull([vent.extrude(.02).translate((0,0,-.62)),
+                              vent.offset(.20,JoinType.Miter).extrude(.01).translate((0,0,-.40))])
+    return tool
+
+def access_disc(x,z):
+    # An inset circular cap with a single driver slot, not a fastener.
+    ring = CS.circle(2.32,48) - CS.circle(1.55,48)
+    slot = CS.square((1.5,.68),center=True).rotate(30)
+    return (ring+slot).extrude(.91).translate((x,z,-.81))
+
+def step_down(contour):
+    # Recess the lower plate inside the joint, without adding another part.
+    face = CS([contour])
+    assert face.area()>1
+    return face.extrude(.40).translate((0,0,-.30))
+
+def unit_number():
+    # AB-04. Angular numerals with 0.8 mm strokes for the 0.4 mm nozzle.
+    def oblique(profile):
+        return CS([[(x+z*.13,z) for x,z in profile]])
+    zero = oblique([(0,.6),(.6,0),(2.3,0),(2.9,.6),(2.9,3.6),(2.3,4.2),(.6,4.2),(0,3.6)])
+    zero -= oblique([(.85,.8),(2.05,.8),(2.05,3.4),(.85,3.4)])
+    four = oblique([(3.55,.95),(3.55,1.78),(4.65,4.2),(5.55,4.2),
+                    (4.45,1.78),(5.52,1.78),(5.52,2.6),(6.35,2.6),
+                    (6.35,1.78),(7.,1.78),(7.,.95),(6.35,.95),
+                    (6.35,0),(5.52,0),(5.52,.95)][::-1])
+    assert four.area()>4.
+    return (zero+four).extrude(.6).translate((14.9,12.3,-.50))
+
+def front_panels():
+    left = channel([(-22.9,19.),(-26.,12.3),(-26.,8.1),(-24.1,6.2),(-24.1,1.6)])
+    left += channel([(-40,12.3),(-26.,12.3)])
+    left += step_down([(-40,1.4),(-24.1,1.4),(-24.1,6.2),(-26,8.1),(-26,12.3),(-40,12.3)])
+    left += access_disc(-32.6,8.)
+    left += pocket([(-21.9,15.6),(-18.7,15.6),(-19.6,16.6),(-21.9,16.6)],.65,.14)
+    # A broad, clean shoulder above a shallow stepped lower plate.
+    right = channel([(14.1,19.),(10.6,11.5),(10.6,8.2),(7.3,4.9),(7.3,1.5)])
+    right += channel([(10.6,10.5),(18.6,10.5),(21.3,7.8),(32.1,7.8),
+                      (35.2,4.7),(40.,4.7)])
+    right += step_down([(7.3,1.4),(40,1.4),(40,4.7),(35.2,4.7),(32.1,7.8),
+                        (21.3,7.8),(18.6,10.5),(10.6,10.5),(10.6,8.2),(7.3,4.9)])
+    right += pocket([(23.9,10.4),(31.7,10.4),(33.2,11.9),(25.4,11.9)],.90,.25)
+    right += pocket([(11.9,4.4),(15.8,4.4),(17.1,5.7),(13.2,5.7)],.86,.16)
+    right += pocket([(17.6,4.4),(19.,4.4),(20.3,5.7),(18.9,5.7)],.86,.16)
+    return left + right + unit_number()
+
+def rear_panels():
+    a = channel([(-24.3,19),(-24.3,14.1),(-22.2,12.),(-22.2,5.4),(-18.2,1.4)])
+    a += channel([(-40.,7.5),(-31.4,7.5),(-28.2,10.7),(-22.2,10.7)])
+    a += pocket([(-36.6,9.9),(-33.1,9.9),(-31.4,11.6),(-36.6,11.6)],.8)
+    a += channel([(-10.9,1.6),(-10.9,9.3),(-9.6,12.3),(-9.6,19.)])
+    a += channel([(15.4,19.),(17.8,13.9),(17.8,8.3),(24.6,1.5)])
+    a += channel([(17.8,11.8),(25.9,11.8),(27.9,9.8),(40,9.8)])
+    a += step_down([(24.6,1.5),(40.,1.5),(40.,9.8),(27.9,9.8),(25.9,11.8),
+                    (17.8,11.8),(17.8,8.3)])
+    a += access_disc(31.4,6.1)
+    for x in (21.7,24.6):
+        a += pocket([(x,8.5),(x+1.1,8.5),(x+1.1,9.6),(x,9.6)],.84,.14)
+    return a
+
+def side_details(rear=False):
+    tools = intake(rear) + (rear_panels() if rear else front_panels())
+    wall = tools.rotate((90,0,0)).translate((0,-D/2,0))
+    return wall.mirror((0,1,0)) if rear else wall
 
 def usb_trim():
-    # Follow the lead-in without breaking through the stepped USB-C lip.
-    track = channel([(-14,15.1),(-9.9,15.1),(-7.9,13.1),
-                     (7.9,13.1),(9.9,15.1),(14,15.1)])
-    for i in (-1,0,1):
-        track += channel([(i*2.55-.48,14.6),(i*2.55+.48,16.7)],1.15)
-    return track.rotate((90,0,-90)).translate((-W/2,0,0))
+    seam = channel([(-17.5,13.4),(-5.4,13.4),(-3.2,15.6),(-3.2,19.)])
+    seam += channel([(10.8,1.8),(10.8,9.8),(13.6,12.6),(17.5,12.6)])
+    for x in (4.,6.5):
+        seam += pocket([(x,14.),(x+.9,14.),(x+1.8,16.),(x+.9,16.)],.68,.15)
+    return seam.rotate((90,0,-90)).translate((-W/2,0,0))
 
 def latch_pocket(x, s):
     return M.batch_hull([rect(x,s*(D/2-WALL-.1),9.05,w,z,.08)
                          for z,w in [(14.05,.25),(14.97,2.12),(15.88,2.12),(16.99,.25)]])
 
 def check_side_details(lid):
-    cuts = side_details()
-    for x in CLIP_X:
-        assert cuts.min_gap(latch_pocket(x,-1),2.) > 1.10
     assert usb_trim().min_gap(port(),2.) > 1.10
-    vents = list(vent_profiles())
-    assert len(vents) == 10
-    # Check the actual openings and solid webs on both sides, excluding the
-    # 0.16 mm lead-in and the blind panel lines at the outside surface.
-    web = (VENT_PITCH-VENT_WIDTH)*np.cos(np.radians(LED_A))
-    assert web > 1.25
+    assert len(unit_number().decompose())==2
     for s in (-1,1):
+        rear = s > 0
+        cuts = side_details(rear)
+        gaps = [cuts.min_gap(latch_pocket(x,s),3.) for x in CLIP_X]
+        assert min(gaps)>1.10, gaps
+        vents = list(vent_profiles(rear))
+        assert len(vents)==(10 if rear else 8)
+        # Measure the webs and openings below the recess and the lip bevel.
         for profile in vents:
             hole = profile.extrude(WALL+.4).rotate((90,0,0))
             assert (lid ^ hole.translate((0,s*(D-WALL)/2+WALL/2+.2,0))).volume() < 1e-6
-        band = rect(0,s*(D/2-1.30),44,1.40,5.4,10.)
-        expected = 1.40*sum(v.area() for v in vents)
-        assert abs((band-lid).volume()-expected) < 1e-4
-    print('Vents per wall:',len(vents),'clear area mm2:',round(expected/1.40,2),
-          'web mm:',round(web,2))
+        prisms = [v.extrude(1.) for v in vents]
+        web = min(a.min_gap(b,3.) for i,a in enumerate(prisms) for b in prisms[i+1:])
+        assert web>1.25, web
+        band = rect(0,s*(D/2-1.50),44,.90,4.,12.)
+        area = sum(v.area() for v in vents)
+        assert abs((band-lid).volume()-.90*area) < 1e-4
+        print('Rear' if rear else 'Front',len(vents),'clear area mm2',round(area,2),
+              'web mm',round(web,2),'pocket clearance',min(gaps))
+
+def oled_opening():
+    # R0.32 blends the straight throat into a 45 degree flare. Loft adjacent
+    # rings only: a single hull would cut across the radius and widen the throat.
+    z0,r=RIM_Z,.32
+    profiles=[(H-4,0)]
+    for theta in np.linspace(0,np.pi/4,7):
+        profiles.append((z0+r*np.sin(theta),r*(1-np.cos(theta))))
+    z,s=profiles[-1]
+    profiles.append((H+.1,s+H+.1-z))
+    # Index matching vertices on the rings to avoid coincident boolean seams.
+    from manifold3d import Mesh64
+    points,faces=[],[]
+    for z,s in profiles:
+        for i,(sx,sy) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))):
+            for angle in np.linspace(i*np.pi/2,(i+1)*np.pi/2,19):
+                points.append((DISPLAY_X+sx*(VIEW_W/2-VIEW_R)+(VIEW_R+s)*np.cos(angle),
+                               DISPLAY_Y+sy*(VIEW_D/2-VIEW_R)+(VIEW_R+s)*np.sin(angle),z))
+    n=len(points)//len(profiles)
+    last=len(points)-n
+    for i in range(1,n-1):
+        faces.extend([(0,i+1,i),(last,last+i,last+i+1)])
+    for base in range(0,last,n):
+        for i in range(n):
+            a,b=base+i,base+(i+1)%n
+            faces.extend([(a,b,b+n),(a,b+n,a+n)])
+    return M(Mesh64(np.array(points,dtype='d'),np.array(faces,dtype=np.uint64)))
 
 def top(classic=False):
     a=skin(OUTLINE,[(SEAM,.97),(SEAM+1,0),(H-2.45,0),(H-.01,2.45)])
@@ -341,18 +433,19 @@ def top(classic=False):
     a-=disc(BUTTON_X,0,H-5,BUTTON_D,8)
     a-=disc(RX,RY,H-5,RESET_D,8)
     a=(a+light_well())-led_port()-light_profile(5.,GUIDE_SEAT+.40,6.80,H-.8,1.)
-    # Local recess under the screen rim. The outer face stays flat.
-    a-=rect(DISPLAY_X,DISPLAY_Y,28.4,19.2,H-TOP-.1,.7,.80)
-    a-=M.batch_hull([rect(DISPLAY_X,DISPLAY_Y,VIEW_W+2*s,VIEW_D+2*s,z,.01,1.35+s)
-                    for z,s in [(H-4,0),(H-1,0),(H-.01,1),(H+.12,1)]])
     if classic:
-        # The graphite AMS alternative retains the original blind grooves.
+        # Keep the original opening and blind grooves on the graphite AMS plate.
+        a-=rect(DISPLAY_X,DISPLAY_Y,28.4,19.2,H-TOP-.1,.7,.80)
+        a-=M.batch_hull([rect(DISPLAY_X,DISPLAY_Y,25.2+2*s,15.6+2*s,z,.01,1.35+s)
+                        for z,s in [(H-4,0),(H-1,0),(H-.01,1),(H+.12,1)]])
         for s in (-1,1):
             for i in range(6):
                 a-=rect(0,0,1.52,9.8,0,1.35).rotate((0,0,-27*s)).rotate((90,0,0)).translate((s*(5+i*3.25),-19.28,12.3))
     else:
-        cuts=side_details()
-        a-=cuts+cuts.mirror((0,1,0))+usb_trim()
+        pocket=H-TOP-.1
+        a-=rect(DISPLAY_X,DISPLAY_Y,28.4,19.2,pocket,RIM_Z-pocket,.80)
+        a-=oled_opening()
+        a-=side_details()+side_details(rear=True)+usb_trim()
     a-=rect(0,-20,12,3,SEAM-.35,1.2,.8)
     return a
 def base():
@@ -562,7 +655,7 @@ def oled_details():
             ('Rings','d3b46d',holes),('Saddle','e0e5df',rests),('J2 housing','242832',[j2_body()])]
 def j2_pins():
     return [rect(*oledxy(x,12),.64,.64,10.5,GLASS_TOP-1.45-10.5) for x in (-3.81,-1.27,1.27,3.81)]
-def oled_glass():return rect(DISPLAY_X,DISPLAY_Y,25.6,16,OLED_BASE+OLED_THICK,2,.32)
+def oled_glass():return rect(DISPLAY_X,DISPLAY_Y,GLASS_W,GLASS_D,OLED_BASE+OLED_THICK,2,.32)
 def parts():
     main=rect(PCB_X+PCB_L/2,0,PCB_L,PCB_W,PCB_Z,1.6)
     # Nominal bores shown only for orientation, no mounting posts.
@@ -605,12 +698,41 @@ def stand():
 def coupon():
     # Flat test plate, same bore diameters, USB clearance and OLED opening.
     a=rect(0,0,80,24,0,3.2,4.0)
-    a-=rect(-22,0,VIEW_W,VIEW_D,-1,5,1.4)
+    a-=oled_opening().translate((-22-DISPLAY_X,-DISPLAY_Y,-H)).rotate((180,0,0))
     a-=rect(1,0,USB_W,USB_H,-1,5,USB_R)
     a-=disc(16,0,-1,SMA_D,5)
     a-=disc(29,-3.8,-1,BUTTON_D,5)
     a-=disc(29+RX-BUTTON_X,RY-3.8,-1,RESET_D,5)
     return a
+def check_oled(lid):
+    # Project the complete AA (including square pixel corners) through both
+    # parts at every XY limit. A straight witness prism also checks the coupon.
+    mask,glass,test=faceplate(),oled_glass(),coupon()
+    beam=rect(DISPLAY_X,DISPLAY_Y,AA_W,AA_D,GLASS_TOP,6)
+    # Sweep every azimuth to 45 degrees from normal. Circumscribe the
+    # circular offset so the 72-segment mesh encloses every corner ray.
+    h=4.
+    r=h*np.tan(np.radians(45))/np.cos(np.pi/72)
+    cone=M.batch_hull([rect(DISPLAY_X,DISPLAY_Y,AA_W,AA_D,GLASS_TOP,.001),
+                       rect(DISPLAY_X,DISPLAY_Y,AA_W+2*r,AA_D+2*r,GLASS_TOP+h-.001,.001,r)])
+    clearance,oblique=[],[]
+    for dx in (-STOP_X,0,STOP_X):
+        for dy in (-STOP_Y,0,STOP_Y):
+            for dz in (0,STOP_Z):
+                ray=beam.translate((dx,dy,dz))
+                clearance.append(min(part.min_gap(ray,2) for part in (lid,mask)))
+                view=cone.translate((dx,dy,dz))
+                oblique.append(min(part.min_gap(view,2) for part in (lid,mask)))
+                assert lid.min_gap(glass.translate((dx,dy,dz)),1) >= .10
+            check=rect(-22+dx,dy,AA_W,AA_D,-1,6)
+            assert test.min_gap(check,2)>.44
+    assert min(clearance)>.44, min(clearance)
+    assert min(oblique)>.04, min(oblique)
+    assert min((GLASS_W-VIEW_W)/2-STOP_X,(GLASS_D-VIEW_D)/2-STOP_Y)>1
+    print('OLED AA',AA_W,AA_D,'minimum corner clearance',round(min(clearance),4),
+          '45 degree cone clearance',round(min(oblique),4),
+          'glass clearance',round(RIM_Z-GLASS_TOP,2),round(RIM_Z-GLASS_TOP-STOP_Z,2))
+
 def stl(filename,m,allow_multiple=False):
     assert m.status()==Error.NoError and (allow_multiple or len(m.decompose())==1) and m.volume()>0
     mesh=m.to_mesh()
@@ -665,7 +787,7 @@ if __name__=='__main__':
     assert (spacer.translate((0,0,.08))^oled_pcb()).volume()<1e-6
     assert (spacer.translate((0,0,.16))^oled_pcb()).volume()>.01
     stl('29-OLED-saddle.stl',spacer.translate((-DISPLAY_X,-DISPLAY_Y+5.50,-14.45)).rotate((-90,0,0)))
-    assert GLASS_TOP<=H-TOP+.60-.45
+    check_oled(lid)
     armor_names=set(armor())
     for dz in np.linspace(0,14,29):
         rod=diffuser().translate((0,0,dz))

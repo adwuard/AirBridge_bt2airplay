@@ -44,8 +44,8 @@ function initSection(groups,checks){
      top:[[-34.85,16,'导光件'],[-6,18,'OLED'],[15,20,'配置键'],[50,13,'SMA 六角套']],
      bottom:[[-43,7,'USB-C'],[-12,6.8,'ESP32'],[27,6.7,'同轴线'],[76,10.2,'天线 48 mm']]},
     {axis:0,pos:-7.27,title:'OLED 堆叠',brief:'先量屏幕总高',
-     text:'玻璃离屏框约 0.46 mm。板组整体抬升 0.15 mm 后约剩 0.31 mm。J2 保留塑胶座，量实高时计入板厚、焊接翘斜与玻璃胶层。',
-     metrics:[['两板净距',6],['J2 胶座',2.54],['上抬后屏边',min.screen]],
+     text:'玻璃距屏框 '+val(nominal.screen)+' mm，上抬 0.15 mm 后余 '+val(min.screen)+' mm。保留 J2 胶座，核对屏高。AA 按居中 21.76 × 10.88 mm 计算。',
+     metrics:[['AA 最小边距',min.aa],['J2 胶座',2.54],['上抬后屏边',min.screen]],
      top:[[-9.4,13.6,'29 号屏托'],[0,17.9,'OLED 玻璃'],[9.46,14.5,'J2 排针']],
      bottom:[[-11,4.35,'主板'],[0,7.1,'屏蔽罩'],[10.6,11.95,'HMI 上板']]},
     {axis:0,pos:15,title:'配置键与复位键',brief:'优先排查按键预压',
@@ -390,7 +390,7 @@ function initSection(groups,checks){
       label('机身 94 × 40 × 20.4      含键帽高 22.86      含天线长 142',1150,139,16,sub,500,'right');
       draw(0,46,158,1108,308,true);
       const panels=[
-        ['玻璃与屏框',nominal.screen,min.screen,2,'量 J2 胶座和屏板叠高。托脚余隙 '+val(fixed.saddle)+' mm。'],
+        ['玻璃与屏框',nominal.screen,min.screen,2,'核对屏高。AA 最小边距 '+val(min.aa)+' mm，勿压玻璃。'],
         ['键帽轴向余隙',nominal.sw1,min.sw1,2,'若松手后仍导通，复核叠高并试 13 / 24 号帽。'],
         ['母座与壳孔',nominal.usb,min.usb,3,'用 21 / 22 号试件检查插到底时的圆角。']
       ];

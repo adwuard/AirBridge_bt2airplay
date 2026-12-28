@@ -33,11 +33,12 @@ python hardware/case/jig.py
 python hardware/case/colors.py
 python hardware/case/detail.py
 python hardware/case/export.py
+python hardware/case/markings.py
 ```
 
-`model.py` 输出白壳和单色版的 [机甲上壳](case/01-shell.stl)，另为黑壳 AMS 输出 [经典上壳](case/classic/01-shell.stl)。脚本会检查两侧贯通风口、槽底与卡扣内槽及 USB-C 开口的距离。两版共用底盖、面板和内部器件。
+`model.py` 输出白壳和单色版的 [机甲上壳](case/01-shell.stl)，另为黑壳 AMS 输出 [经典上壳](case/classic/01-shell.stl)。脚本会检查两侧贯通风口、槽底与卡扣内槽及 USB-C 开口的距离。两版共用底盖、面板和内部器件。白壳另查玻璃至屏框间隙、AA 正投影和偏离法线 45° 以内的视线。像素节距和开口尺寸集中在 model.py 中。
 
-以上步骤依次生成外壳与试装件、焊接工装、面板分色、法兰纸样和 GLB。建模以毫米为单位，GLB 使用米。模型从 [screen.raw](case/screen.raw) 读取 OLED 示例画面。
+以上步骤依次生成外壳与试装件、焊接工装、面板分色、法兰纸样、GLB 和[可选水贴](AB04-markings.svg)。建模以毫米为单位，GLB 使用米。模型从 [screen.raw](case/screen.raw) 读取 OLED 示例画面。
 
 若改了零件或摆盘，先按[分盘说明](bambu/README.md)用 macOS 版 Bambu Studio 重建三个外壳工程和焊接工装。试切结果写入 `.work/ab04/`，单色及 AMS 盘的时间和用料写入 [estimates.json](bambu/estimates.json)。最后生成预览。
 
@@ -53,6 +54,11 @@ python hardware/preview/pack.py
 python -m pip install 'mitsuba>=3.10,<4'
 python hardware/case/render.py front 1560 96 1
 python hardware/case/render.py grille 1550 78 1
+python hardware/case/render.py rear 1480 72 1
+python hardware/case/render.py marked 1550 78 1
+python hardware/case/render.py window 1050 55 1
+python hardware/case/render.py window-aa 1050 55 1
+python hardware/case/render.py window-45 1050 55 1
 ```
 
 ## 修改上板

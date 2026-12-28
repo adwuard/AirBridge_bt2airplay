@@ -2,7 +2,7 @@
 // The depth and part buffers also make selection independent of depth ordering.
 const specs = {
   '03':['03','装饰面板', 56,0,103, '四色区域连成一片。试合键帽后，再用薄可移胶贴合上壳。'],
-  '01':['01','机甲上壳', 40,0,77, '两侧各有 10 个贯通风口。分段圆环、六角纹和折线导槽内凹 0.60 mm。顶面朝下打印，右侧 SMA 槽向下开口。'],
+  '01':['01','机甲上壳', 40,0,77, '正面 8 道斜栅，背面 7 道斜栅和 3 个横孔。屏框内口 23.20 × 12.40 mm，R0.80。顶面贴热床，SMA 槽向下开口。'],
   '29':['29','OLED 免胶托架',-9,0,27,'先将两枚短凸台插入屏板下方两孔。横梁落在上板上，避开背面阻容和下排焊脚。核对屏幕孔距后选用。'],
   '28':['28','全窗导光件', 42,-7,65,'总高 13.40 mm，出光端长 10.00 mm，覆盖第二条斜栅。配套新版 01 和 03。从上壳外插入，窄端朝 LED，宽肩落入浅槽，最后贴装饰板压住宽肩。使用单色第 6 盘单独换透明料。'],
   '12':['12','配置键帽', 33,-26,43, '红色键帽直径 9.4 mm，单边留 0.2 mm。从壳内装入，宽边留在内侧。'],
@@ -32,7 +32,7 @@ const usbSpecs = {
 const views = {
   iso:['轴测', 27, 24], split:['天线斜视', 27, 18], jack:['插口斜视', -77, 9], cable:['试插侧视', -36, 21], top:['俯视', 0, 90], front:['正视', 0, 0],
   left:['USB-C 端', -90, 0], right:['SMA 端', 90, 0], bottom:['仰视', 0, -90],
-  back:['后视', 180, 0], grille:['侧壁斜视', -12, 12], tail:['尾线斜视', 12, 44]
+  back:['后视', 180, 0], grille:['正面斜栅', -3, 10], rear:['背面斜栅', 174, 12], oled:['OLED 屏窗', 0, 90], tail:['尾线斜视', 12, 44]
 };
 const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
 const dot=(v,x,y,z)=>v[0]*x+v[1]*y+v[2]*z;
@@ -101,6 +101,10 @@ function camera(groups,state,width,height,padding) {
       left=Math.min(left,u);right=Math.max(right,u);top=Math.min(top,v);bottom=Math.max(bottom,v);
     }
     nodes.push({g,ox,oy,oz});
+  }
+  if(state.crop){
+    const [x,y,z,w,h]=state.crop,u=dot(U,x,y,z),v=dot(V,x,y,z);
+    left=u-w/2;right=u+w/2;top=v-h/2;bottom=v+h/2;
   }
   const scale=state.zoom*Math.min((width-2*padding[0])/(right-left||1),(height-2*padding[1])/(bottom-top||1));
   const sx=width/2-(left+right)*scale/2,sy=height/2-(top+bottom)*scale/2;
