@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AB-04 · 双排针焊接</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152d48;font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#eff3f7}
+main{max-width:1270px;margin:auto;padding:24px 3% 50px}header,nav,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font-size:clamp(22px,3.3vw,32px);margin:0;letter-spacing:-.5px}header b{font-size:13px;letter-spacing:2px;color:#1556be}
+header small{margin-left:auto}small,footer{font-size:13px;color:#526784}a,output{color:#125bb7;font-weight:600}
+nav{gap:8px;padding:19px 0 14px}button{flex:1;padding:10px 6px;font:inherit;font-weight:600;cursor:pointer;background:white;border-radius:9px;border:1px solid #d4dfeb;color:#34516c}
+button[aria-pressed=true]{color:white;background:#15375b;border-color:#15375b}button span{font:600 14px ui-monospace,monospace;color:#e96725;margin-right:9px}
+button[aria-pressed=true] span{color:#ffa378}.page{display:grid;grid-template-columns:1.55fr 1fr;background:white;border-radius:14px;overflow:hidden}
+[hidden]{display:none!important}figure{padding:0;margin:0;display:grid;align-items:center;position:relative;background:#e2e7ea}img{display:block;width:100%;height:auto}
+article{padding:18px 25px;align-self:center}h2{font-size:21px;margin:0 0 12px}p{margin:8px 0}ol{padding-left:22px}li{margin:.6em 0}li::marker{color:#1665be;font-weight:650}
+.tip{background:#fff4ea;padding:12px 14px;color:#933d17;border-left:3px solid #ec702a;border-radius:3px}
+section{margin-top:15px;padding:21px 26px;background:white;border-radius:14px}.row{justify-content:space-between;gap:12px;margin:8px 0}
+input{border:1px solid #bdccdc;width:86px;padding:7px 6px;border-radius:6px;color:#142f4d;font:16px ui-monospace,monospace}
+output{font-size:17px}label{white-space:nowrap}summary{cursor:pointer;font-weight:600}footer{margin-top:16px}
+@media(max-width:850px){.page{grid-template-columns:1fr}header small{margin-left:0}button span{display:block;margin:0}button{font-size:14px}article,section{padding:16px}}
+@media print{nav{display:none}.page,.page[hidden]{display:grid!important;break-inside:avoid;grid-template-columns:1fr 1fr;margin-bottom:12px}body{font-size:11px}.page article{padding:9px}h2{font-size:16px}section{break-inside:avoid}}
+</style>
+<main>
+<header><b>AB-04 / HMI-04D</b><h1>双排针焊接</h1><small>2 × 19 针　 ·　净距 6.00 mm　 ·　<a href="AB04-3D.html#cut">整机剖面 ↗</a></small></header>
+<nav aria-label="焊接工序">
+<button aria-pressed="true"><span>01</span>干装定距</button><button aria-pressed="false"><span>02</span>上板点焊</button><button aria-pressed="false"><span>03</span>翻面复测</button>
+</nav>
+<div class="page"><figure><img src="jig-load.png" alt="装配示意，橙色两条跨在排针端头，近侧定距条抽开，上板抬起"></figure>
+<article><h2>四个支脚直接撑在板间</h2>
+<ol><li>断电，预焊两颗开关和 J2，先不装 OLED 和屏托。扣好 IPEX，把线从右端引出，另托住接头。</li>
+<li>31 号底托的缺口朝左。主板元件朝上，USB-C 向左靠齐挡块，板身居中。两条排针短端向下，塑胶条贴主板。干装确认两端都能露出。</li>
+<li>两件 30 号宽脚朝下、窄台阶朝上，箭头朝外。从两侧插入，让每条的两脚跨在排针两端。套入上板，四角轻贴后量总厚。</li></ol>
+<p class="tip">先量四个支脚。角孔铜环、毛刺或断针毛边可能垫高板组。焊前试抽一次，确认四角都坐平、定距条能退出。</p></article></div>
+<div class="page" hidden><figure><img src="jig-top.png" alt="上板朝上，橙圈标出两排各第 4 和第 17 针"></figure>
+<article><h2>先点焊一个对角，再看其余两角</h2>
+<ol><li>USB-C 保持在左边。两排分别从左侧第一根电气针开始数，跳过安装孔。圈出的都是<strong>第 4 和第 17 针</strong>，按位置数，别按 GPIO 编号数。</li>
+<li>先点焊图中靠上那排的第 4 针、靠下那排的第 17 针。待冷却，确认另外两角没有悬空，排针塑胶体仍贴紧主板。</li>
+<li>另一个对角也各点焊一针。两排各有两处定位，复查板间净距，先保留两条定距条。</li></ol>
+<p class="tip">塑料工装只用于短时定位，烙铁不要碰到工装。若有偏斜，先纠正定位点，别靠压弯 PCB 修正。</p></article></div>
+<div class="page" hidden><figure><img src="jig-flip.png" alt="主板背面朝上，USB 在左，四个橙圈标出相同四针的另一端"></figure>
+<article><h2>同四根针，两面共八个焊点</h2>
+<ol><li>焊点冷却后，捏住两板和定距条一起抬离底托，绕长轴翻面。底托不翻，USB-C 仍朝左。检查 J2、按键和线材悬空。</li>
+<li>在主板背面同四根针上对角点焊。冷却后，沿箭头各平抽约 9 mm。若有阻力，先查卡点，避免撬板。</li>
+<li>复测四角，合格后再交替分段焊余下 68 个焊点。修剪余脚，屏下 P2 的焊点和针尾合计高控制在 0.70 mm 内。检查锡桥后再装屏。</li></ol>
+<p class="tip">如果已经焊完，先量四角并试装。间距合适就不用返工。若多针锁死，先处理焊点，切勿硬插定距条。</p></article></div>
+<section>
+<h2>四角复测 <small>　单位 mm</small></h2>
+<div class="row"><label>主板厚度　<input id="lower" value="1.60" type="number" step=".01" min=".1"></label><label>上板厚度　<input id="upper" value="1.60" type="number" step=".01" min=".1"></label><output id="target"></output></div>
+<p>输入实测板厚，再输入四角附近裸板外表面之间的总厚。避开凸起的焊锡、针脚和丝印，四个测点保持同一朝向。</p>
+<div class="row" id="points"><label>左上　<input type="number" step=".01" placeholder="总厚"></label><label>右上　<input type="number" step=".01" placeholder="总厚"></label><label>左下　<input type="number" step=".01" placeholder="总厚"></label><label>右下　<input type="number" step=".01" placeholder="总厚"></label></div>
+<output id="result" aria-live="polite"></output>
+<p><small>首件建议每处净距 5.95 至 6.05，四角最大差不超过 0.10。属于试装目标，仍须检查合盖、按键释放和屏框余量。所有数据仅在当前页面计算。</small></p>
+</section>
+<section><details open><summary>打印、校准与适用范围</summary>
+<p>AB04-Solder.3mf 单独一盘，含 30 号定距条两件、31 号底托一件。示意图用橙色区分定距条，实际为单色 PETG。保留文件中的打印方向，清理首层毛边。底托依靠重力承托，翻面时需用手扶住两块板与两条工装。</p>
+<p>定距条内跨 48.86，适配模型中长 48.26 的排针塑胶体。若剪断处超长，先修平。定距条的四个端头落在主板角孔附近，若铜环高出板面 0.055，未修整的 6.00 支脚可能产生约 6.055 的实际净距。先干装测量，偏高时在平面上等量轻磨两条工装的接触面，偏低或翘曲时调校重打。不要打磨板卡。</p>
+<p>图为 CAD 示意，手工焊接尚未实测。若主板型号、角孔、排针长度、板厚或器件布局不同，先检查实物落点与抽出路径。</p>
+</details></section>
+<footer>esp_bt2airplay　 /　AB-04　 ·　30 × 2　 +　31 × 1　 ·　独立工装，装壳前取下</footer>
+</main>
+<script>
+const steps=Array.from(document.querySelectorAll('nav button')),panels=document.querySelectorAll('.page');
+steps.forEach((el,i)=>el.onclick=()=>{steps.forEach((q,k)=>{q.setAttribute('aria-pressed',String(i===k));panels[k].hidden=k!==i})});
+function show(){
+ const val=id=>document.getElementById(id).valueAsNumber;
+ const a=val('lower'),b=val('upper'),out=document.getElementById('result'),t=document.getElementById('target');
+ if(!(a>0&&b>0)){t.textContent='请填写两块板的厚度';out.textContent='';return}
+ t.textContent='目标总厚　'+(a+b+6).toFixed(2)+' mm';
+ const gaps=Array.from(document.querySelectorAll('#points input'),e=>Math.round(1000*(e.valueAsNumber-a-b))).filter(Number.isFinite);
+ if(gaps.length!==4){out.textContent='已填 '+gaps.length+' / 4 处';out.style.color='';return}
+ const delta=Math.max(...gaps)-Math.min(...gaps),ok=delta<=100&&gaps.every(x=>Math.abs(x-6000)<=50);
+ out.style.color=ok?'#16694e':'#b33b14';
+ out.textContent='四角净距　'+gaps.map(x=>(x/1000).toFixed(x%10?3:2)).join(' / ')+'　·　最大差 '+(delta/1000).toFixed(delta%10?3:2)+' mm　·　'+(ok?'在首件建议范围内':'先复核定距条、铜环和板厚');
+}
+document.addEventListener('input',show);show();
+</script></html>

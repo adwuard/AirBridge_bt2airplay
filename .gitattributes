@@ -1,0 +1,16 @@
+*.py text eol=lf
+*.md text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.in text eol=lf
+*.csv -text whitespace=cr-at-eol
+*.3mf binary
+*.stl binary
+*.glb binary
+*.raw binary
+*.png binary
+*.epro2 binary
+*.zip binary
+*.xlsx binary
+hardware/pcb/LCEDA/AirBridge-AB04/** -text
+hardware/pcb/gerbers/** -text whitespace=cr-at-eol,-blank-at-eof

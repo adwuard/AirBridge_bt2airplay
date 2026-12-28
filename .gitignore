@@ -1,0 +1,15 @@
+.DS_Store
+._*
+__pycache__/
+*.py[cod]
+.venv/
+.work/
+*.gcode
+*.gcode.3mf
+*.kicad_prl
+*.lck
+*-backups/
+~$*
+/.env
+/hardware/pcb/AirBridge-AB04-LCEDA.zip
+.~*

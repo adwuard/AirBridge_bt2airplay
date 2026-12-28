@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AirBridge AB-04 · 装配、剖面与打印分盘</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#19263b;--sub:#57677f;--line:#dce3ed;--blue:#1458ca;--soft:#eaf2ff;--paper:#fff;--field:#f3f6fa}
+body{margin:0;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper)}
+button,select,input{color:inherit;font:inherit;accent-color:var(--blue)}
+button,select{cursor:pointer;border:0;background:none;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;white-space:nowrap}
+button:hover,select:hover{background:#eaf0f9;color:var(--blue)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button[aria-pressed=true]{background:var(--soft);color:var(--blue);font-weight:600}
+svg{display:block;flex:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.7}
+[hidden]{display:none!important}
+header,nav,.row,.toolbar,.spread,.head,.tools,.foot,.line,.pair,.brand,.split{display:flex;align-items:center}
+header{height:70px;padding:0 28px;justify-content:space-between;border-bottom:1px solid var(--line);gap:16px}
+.brand{gap:11px;font-size:21px;letter-spacing:-.7px;font-weight:700}
+.brand svg{color:var(--blue);stroke-width:1.8}
+.version{font-size:14px;letter-spacing:1px;font-weight:500;padding-left:14px;border-left:1px solid var(--line);color:var(--sub)}
+nav{gap:4px;background:var(--field);padding:4px;border:1px solid #e8edf3;border-radius:11px}
+nav button{color:var(--sub);padding:6px 15px}
+nav button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #1f365017;color:var(--blue)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(288px,23vw,350px);height:calc(100dvh - 70px);min-height:630px}
+#stage{min-width:0;display:flex;flex-direction:column;position:relative;background:radial-gradient(#8199b529 .7px,transparent .9px) 0 0/19px 19px,radial-gradient(ellipse at 47% 42%,#fcfdff 0%,#f3f6fa 68%,#ebeff5)}
+.toolbar,.foot,.head,.split{justify-content:space-between;gap:10px}
+.toolbar{padding:18px 22px 0;flex-wrap:wrap}
+.pair{gap:3px;background:#ffffffeb;border:1px solid var(--line);border-radius:9px;padding:3px;box-shadow:0 2px 4px #243c6106}
+.pair button,.pair select{font-size:13px;height:31px}
+.pair select{padding:0 6px}
+button.icon{width:31px;padding:0}
+#viewports{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);margin:6px 12px}
+#viewports.quad{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));margin:14px 18px;gap:8px}
+.cell{position:relative;min-width:0;min-height:0;overflow:hidden}
+.quad .cell{border:1px solid var(--line);background:#ffffff6b;border-radius:10px}
+.cell canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;filter:drop-shadow(0 5px 4px #20324e16)}
+.cell canvas:active{cursor:grabbing}
+.cell .tileName{position:absolute;left:9px;top:7px;font-size:12px;color:var(--sub);background:var(--paper);border:1px solid var(--line);padding:3px 7px}
+.cell .tileName:hover{color:var(--blue)}
+#tags{position:absolute;inset:0;pointer-events:none}
+#tags svg{position:absolute;inset:0;stroke:#8094b0;stroke-width:1}
+#tags button{position:absolute;height:29px;padding:0 9px;font-size:12px;border:1px solid #d3deeb;background:#fffffff0;box-shadow:0 2px 4px #3c536008;pointer-events:auto}
+#tags button:hover,#tags button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+#tags b,.code,.counter,.num{font:500 12px ui-monospace,"SF Mono",monospace;font-variant-numeric:tabular-nums}
+#tags b{color:var(--blue)}
+#dock{display:grid;place-items:center;padding:3px 16px 0}
+.spread{width:min(510px,100%);gap:12px;justify-content:center;background:white;border:1px solid var(--line);padding:9px 12px;border-radius:13px;box-shadow:0 4px 16px #1f41650b}
+.spread button{font-weight:500;font-size:13px}
+input[type=range]{flex:1;min-width:60px;width:100px;cursor:pointer}
+.counter{min-width:59px;font-size:13px;color:var(--blue);text-align:center}
+.foot{padding:11px 24px 15px;color:var(--sub);font-size:12px}
+.foot button{font-size:12px;padding:2px 5px}
+.num{font-size:12px}
+aside{display:flex;min-width:0;flex-direction:column;background:var(--paper);border-left:1px solid var(--line);overflow:auto}
+.head{padding:18px 20px 13px;flex-shrink:0}
+h2{font-size:17px;letter-spacing:.3px;margin:0}
+.head button{font-size:12px;color:var(--blue);padding:4px}
+#groups{padding:0 13px 12px}
+h3{margin:12px 7px 5px;font-weight:500;color:var(--sub);font-size:12px;letter-spacing:.4px}
+h3:first-child{margin-top:2px}
+.line{border-radius:8px;padding:1px 4px 1px 0;gap:5px;min-height:clamp(37px,4.7vh,49px)}
+.line.dim{opacity:.5}
+.line:hover{background:var(--field)}
+.line.chosen{background:var(--soft)}
+.pick{flex:1;justify-content:flex-start;gap:11px;text-align:left;min-width:0}
+.pick:hover,.pick[aria-pressed=true]{background:transparent}
+.pick span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
+.code{display:inline-grid;place-items:center;width:27px;height:22px;color:#365583;background:#edf2f8;border-radius:5px}
+.chosen .code{background:var(--blue);color:#fff}
+.eyes{color:#728399;padding:6px}
+.eyes:hover{background:#e1e9f3}
+#detail{border-top:1px solid var(--line);margin-top:auto;padding:19px 21px 21px;min-height:141px;background:#fafbfd}
+#detail strong{font-weight:600;font-size:15px}
+#detail p{margin:8px 0 0;color:var(--sub);font-size:13px;line-height:1.7}
+#detail .num{margin-top:7px;color:var(--blue)}
+#detail button{font-size:12px;background:var(--soft);color:var(--blue);font-weight:600;padding:5px 8px}
+#partFilter{padding:0 20px 11px;font-size:13px;color:var(--sub);border-bottom:1px solid #ebeff5;margin-bottom:12px}
+#partFilter label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+#bedForm{padding:0 18px 8px;display:grid;gap:8px}
+#bedForm select{width:100%;border:1px solid var(--line);background:var(--field);font-size:13px}
+#trayinfo{font-size:13px;color:var(--sub);padding:6px 1px 8px}
+#trayinfo b{color:var(--ink);font-weight:600}
+#message{position:absolute;top:48%;width:100%;text-align:center;pointer-events:none;font-size:14px;color:var(--sub)}
+@media(max-width:940px){
+ header{padding:0 16px}
+ main{grid-template-columns:minmax(0,1fr) 265px}
+ .toolbar{padding:12px 12px 0;gap:6px}
+ .pair button{padding:4px 7px}
+ .foot{padding:12px;font-size:11px}
+ .foot .num{display:none}
+ #viewports{margin:4px}
+ .spread{gap:5px}
+}
+@media(max-width:750px){
+ header{height:auto;flex-wrap:wrap;gap:9px;padding:14px 14px 11px}
+ .brand{font-size:19px}
+ nav{width:100%;justify-content:space-around;gap:1px}
+ nav button{flex:1;font-size:13px;padding:6px 2px}nav svg{display:none}
+ main{display:block;height:auto;min-height:0}
+ #stage{height:clamp(500px,76dvh,805px)}
+ #stage.plates{height:clamp(430px,63dvh,700px)}
+ .toolbar{padding:10px 9px 0}
+ .pair{gap:0}
+ .pair button,.pair select{font-size:12px;height:32px}
+ .pair select{padding:0 3px}
+ .pair button{padding:4px 5px}
+ .pair .icon{width:28px}
+ #viewports.quad{margin:10px 6px;gap:4px}
+ .foot{padding:10px 12px}
+ #dock{padding:0 9px}
+ .spread{padding:6px 8px}
+ aside{border:0;border-top:1px solid var(--line)}
+ #detail{order:-1;min-height:0;padding:13px 16px;border-top:none;border-bottom:1px solid var(--line)}
+ #groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:7px;padding:0 8px 16px}
+ h3{grid-column:1/-1}
+ .pick{gap:6px;font-size:13px;padding:8px 4px}
+ .eyes{padding:7px 4px}
+ .line{min-height:42px;gap:0}
+ .head{padding:12px 16px}
+ #partFilter{padding:0 16px 8px}
+ .plates+aside #bedForm{order:-2;padding-top:14px}
+}
+@media(max-width:390px){.pair button svg.optional,.foot .hint{display:none}.foot{justify-content:center}.spread button{padding:6px}.pick{font-size:12px;gap:4px}.toolbar{justify-content:center}}
+@media(max-width:945px){nav button{padding:6px 8px}}
+@media(max-width:800px){nav button{padding:6px 4px}nav svg{display:none}}
+@media(max-width:750px){nav button{padding:7px 0;font-size:12px}nav{padding:3px}}
+@media(max-width:350px){nav button{font-size:11px}}
+/*CUT_CSS*/
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="31" height="33" viewBox="0 0 32 34" aria-hidden="true"><path d="m2 10 14-7 14 7-14 7Z" fill="#e4efff"/><path d="m2 17 14 7 14-7M2 24l14 7 14-7"/><path d="m8 13 14-7"/></svg>AirBridge <span class="version">AB-04</span></div>
+ <nav aria-label="查看方式">
+  <button data-mode="one"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M3 7 12 2l9 5v10l-9 5-9-5Z M3 7l9 5 9-5m-9 5v10"/></svg>装配视图</button>
+  <button data-mode="cut"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 10h18M3 16l6-6m-3 10 10-10m-3 10 8-8m-1 8 1-1"/></svg>整机剖面</button>
+  <button data-mode="quad"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18M12 3v18"/></svg>四视图</button>
+  <button data-mode="sma"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M5 20v-8a7 7 0 0 1 14 0v8M9 20v-5a3 3 0 0 0 6 0v5Z"/></svg>天线装配</button>
+  <button data-mode="usb"><svg width="18" height="17" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M7 12h10"/></svg>USB-C</button>
+  <button data-mode="beds"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M2 11 7 4h10l5 7v8H2Zm0 0h20M6 15h5m6 0h1"/></svg>打印分盘</button>
+ </nav>
+</header>
+<!--CUT_PANEL-->
+<main id="assemblyPage">
+<section id="stage">
+ <div class="toolbar">
+  <div class="pair">
+   <select id="camera" aria-label="观察方向"></select>
+   <button id="minus" class="icon" aria-label="缩小"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+   <button id="plus" class="icon" aria-label="放大"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button>
+   <button id="fit" title="恢复默认角度和缩放" aria-label="恢复视角"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg></button>
+  </div>
+  <div class="pair" id="style">
+   <button id="hardware" hidden>接头与压片</button><button id="antenna" hidden>短棒天线</button><button id="plug" hidden>试插线头</button><button id="mono">单色</button><button id="color">四色</button>
+   <button id="labels"><svg class="optional" width="15" height="15" viewBox="0 0 20 20"><path d="M2 2h9l7 7-9 9-7-7Z"/><circle cx="6.5" cy="6.5" r="1.4"/></svg>标注</button>
+  </div>
+  <div class="pair" id="nextBed" hidden><button id="prev">上一盘</button><button id="next">下一盘</button></div>
+ </div>
+ <div id="viewports"></div>
+ <div id="message" role="status">正在载入 AB-04…</div>
+ <div id="dock">
+  <div class="spread">
+   <button id="closed">合拢</button>
+   <input type="range" id="explode" min="0" max="100" value="86" aria-label="拆解程度">
+   <button id="open">拆解</button>
+   <output class="counter" id="amount" for="explode">86%</output>
+  </div>
+ </div>
+ <div class="foot"><span class="hint">拖动旋转 · 滚轮或双指缩放 · 点选零件</span><span class="num" id="scaleText"></span><button id="reset">恢复全部</button></div>
+</section>
+<aside>
+ <div class="head"><h2 id="listTitle">零件清单</h2><button id="showAll">全部显示</button></div>
+ <div id="partFilter"><label><input type="checkbox" id="onlyPrint">只看打印件</label></div>
+ <div id="bedForm" hidden>
+  <select id="project" aria-label="打印工程"><option value="0">单色版 · P2S</option><option value="6">四色版 · P2S + AMS</option></select>
+  <select id="plate" aria-label="选择打印盘"></select>
+  <div id="trayinfo"></div>
+ </div>
+ <div id="groups"></div>
+ <section id="detail" aria-live="polite"></section>
+</aside>
+</main>
+<script>
+(async()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+try {
+/*ENGINE*/
+const data=/*GEOMETRY*/;
+const assembly=await unpack(data),smaGroups=await unpack(data.sma),usbGroups=await unpack(data.usb);
+const beds=await Promise.all(data.beds.map(unpack));
+const state={amount:86,zoom:1,hidden:new Set(),only:null,focus:null,mono:false,bed:false};
+const order=['03','28','01','12','23','04','02','29','D','H','P','M','S','A'];
+const startAMS=data.beds.findIndex(b=>b.project.endsWith('AMS'));
+let mode='one',bedId=0,showLabels=true,groups=assembly,cam='iso',raf=0,timer=0,anim=0;
+let cells=[];
+const pressed=(node,v)=>node.setAttribute('aria-pressed',!!v);
+const option=(key,name)=>new Option(name,key);
+/*CUT_JS*/
+const section=initSection(assembly,data.checks);
+for(const k in views)$('camera').add(option(k,views[k][0]));
+$('camera').add(option('free','自由视角'));
+$('camera').lastChild.disabled=true;
+function look(key) {
+  cam=key;state.az=views[key][1];state.el=views[key][2];state.zoom=1;
+  $('camera').value=key;
+}
+function clearSelection() {
+  state.only=null;state.focus=null;state.hidden.clear();state.zoom=1;
+}
+function dataFor(key) {
+  return state.bed?data.beds[bedId].groups[+key]:(state.usb?usbSpecs:state.sma?smaSpecs:specs)[key];
+}
+function fillCameras() {
+  $('viewports').classList.toggle('quad',mode==='quad');
+  $('viewports').replaceChildren();
+  cells=(mode==='quad'?[null,'top','front','right']:[null]).map((key,i)=>{
+    const box=document.createElement('div'),canvas=document.createElement('canvas');
+    box.className='cell';box.append(canvas);
+    canvas.setAttribute('aria-label','AB-04 '+(key?views[key][0]:'三维模型'));
+    const label=document.createElement('button');label.className='tileName';
+    label.hidden=mode!=='quad';label.title='放大为单视图';
+    label.onclick=()=>{
+      if(key)look(key);
+      setMode('one');
+    };
+    box.append(label);
+    if(!i){const tags=document.createElement('div');tags.id='tags';box.append(tags);}
+    $('viewports').append(box);
+    gestures(canvas,(action,x,y)=>{
+      if(action==='rotate'){
+        if(key){
+          look(key);setMode('one');return;
+        }
+        state.az-=x*.43;state.el=clamp(state.el+y*.4,-90,90);
+        cam='free';$('camera').value=cam;schedule();
+      } else if(action==='zoom') {
+        if(key){look(key);setMode('one');}
+        zoom(x);
+      } else if(action==='select')choose(x);
+      else schedule();
+    });
+    return {canvas,key,label};
+  });
+}
+function defaultCam(){return state.bed?'top':state.usb?(state.hidden.has('C')?'jack':'cable'):state.sma?'split':'iso';}
+function resetScene() {
+  cancelAnimationFrame(anim);clearSelection();
+  if(state.usb)state.hidden.add('C');
+  state.amount=state.usb||state.sma?0:86;look(defaultCam());
+}
+function setMode(next) {
+  $('assemblyPage').hidden=next==='cut';
+  $('cutPage').hidden=next!=='cut';
+  if(next==='cut'){
+    cancelAnimationFrame(anim);mode=next;
+    for(const b of document.querySelectorAll('[data-mode]'))pressed(b,b.dataset.mode===next);
+    section.open();
+    return;
+  }
+  const change=(next!==mode)&&![mode,next].every(v=>v==='one'||v==='quad');
+  mode=next;state.sma=mode==='sma';state.usb=mode==='usb';state.bed=mode==='beds';
+  if(change)resetScene();
+  groups=state.bed?beds[bedId]:state.usb?usbGroups:state.sma?smaGroups:assembly;
+  $('mono').hidden=$('color').hidden=state.sma||state.usb;
+  $('hardware').hidden=$('antenna').hidden=!state.sma;
+  $('plug').hidden=!state.usb;
+  for(const b of document.querySelectorAll('[data-mode]'))pressed(b,b.dataset.mode===mode);
+  $('stage').classList.toggle('plates',state.bed);
+  $('style').hidden=state.bed;$('partFilter').hidden=state.bed||state.sma||state.usb;
+  $('bedForm').hidden=$('nextBed').hidden=!state.bed;
+  $('labels').hidden=mode==='quad';
+  $('listTitle').textContent=state.bed?'分盘清单':state.sma?'SMA 右端试装':state.usb?'USB-C 左端试装':'零件清单';
+  if(state.bed)updateBed();
+  fillCameras();ui();schedule();
+}
+function updateBed() {
+  const start=bedId<startAMS?0:startAMS;
+  $('project').value=start;
+  $('plate').replaceChildren();
+  for(let i=start;i<(start?beds.length:startAMS);i++)$('plate').add(option(i,data.beds[i].title));
+  $('plate').value=bedId;
+  const {minutes:min,grams:g,support,changes}=data.beds[bedId];
+  $('trayinfo').innerHTML='<b>'+groups.size+' 件 · 约 '+min+' 分钟 · '+g.toFixed(2)+' g</b><br>0.20 mm · PETG · '+(support?'自动支撑':changes?changes+' 次换料':'无支撑');
+}
+function changeBed(id) {
+  bedId=id;groups=beds[id];clearSelection();look('top');updateBed();ui();schedule();
+}
+function choose(k) {
+  if(state.only&&state.only!==k)state.only=null;
+  state.focus=state.focus===k?null:k;
+  if(!state.focus&&state.only){state.only=null;state.zoom=1;}
+  if(k)state.hidden.delete(k);
+  ui();schedule();
+}
+function visible(k){return !state.hidden.has(k)&&(!state.only||state.only===k);}
+function toggle(k) {
+  if(state.only){state.only=null;state.zoom=1;}
+  if(state.hidden.has(k))state.hidden.delete(k);
+  else {state.hidden.add(k);if(k===state.focus)state.focus=null;}
+  ui();schedule();
+}
+function eye(open) {
+  return '<svg width="17" height="17" viewBox="0 0 24 24">'+
+   (open?'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>':
+   '<path d="M3 3l18 18M9 5.5l3-.5c6 0 10 7 10 7l-3 4M5 8l-3 4s4 7 10 7l3-.5"/>')+'</svg>';
+}
+function ui() {
+  $('dock').hidden=state.bed||!!state.only;
+  $('onlyPrint').checked=!state.bed&&order.slice(8).every(k=>state.hidden.has(k));
+  pressed($('labels'),showLabels);pressed($('mono'),state.mono);pressed($('color'),!state.mono);
+  const list=$('groups');list.replaceChildren();
+  const keys=state.bed?[...groups.keys()]:state.sma?['01','02','04','S','A']:state.usb?['01','02','M','C']:order;
+  pressed($('hardware'),visible('04')&&visible('S'));
+  pressed($('antenna'),visible('A'));pressed($('plug'),visible('C'));
+  const plugging=state.usb&&!state.hidden.has('C');
+  $('closed').textContent=plugging?'插入':'合拢';
+  $('open').textContent=plugging?'拔出':'拆解';
+  $('explode').setAttribute('aria-label',plugging?'插头拔出距离':'拆解程度');
+  for(const k of keys){
+    const [num,name]=dataFor(k);
+    if(!state.bed&&!state.sma&&!state.usb&&(k==='03'||k==='D')){
+      const heading=document.createElement('h3');heading.textContent=k==='03'?'打印件 · 8':'电子组件 · 6';list.append(heading);
+    }
+    const row=document.createElement('div'),pick=document.createElement('button'),vis=document.createElement('button');
+    row.className='line'+(k===state.focus?' chosen':'')+(visible(k)?'':' dim');
+    pick.className='pick';pressed(pick,k===state.focus);
+    pick.innerHTML='<span class="code">'+num+'</span><span>'+name+'</span>';pick.onclick=()=>choose(k);
+    vis.className='eyes';vis.title=(visible(k)?'隐藏':'显示')+name;
+    vis.setAttribute('aria-label',vis.title);vis.innerHTML=eye(visible(k));vis.onclick=()=>toggle(k);
+    row.append(pick,vis);list.append(row);
+  }
+  const d=$('detail'),f=state.focus;
+  if(f!==null){
+    const s=dataFor(f);
+    d.innerHTML='<div class="split"><strong>'+s[0]+' '+s[1]+'</strong><button id="isolate">'+(state.only?'返回全图':'单独查看')+'</button></div><div class="num">'+groups.get(f).size.join(' × ')+' mm</div><p>'+(state.bed?s[2]:s[5])+'</p>';
+    $('isolate').onclick=()=>{state.only=state.only?null:f;state.zoom=1;ui();schedule();};
+  } else if(state.usb) {
+    d.innerHTML='<strong>USB-C 双级收口</strong><div class="num">内孔 9.55 × 3.90 mm · R1.75</div><p>母座每边留 0.30 mm。外层让位 15.60 × 8.20 mm，开口中心离底 7 mm。'+(plugging?'拖动滑块试插 15 × 7.6 mm 示例线头。':'蓝色为底盖。「试插线头」可查看插拔过程。')+'</p>';
+  } else if(state.sma) {
+    d.innerHTML='<div class="split"><strong>SMA 短棒天线</strong><button id="tail">查看尾线</button></div><div class="num">外露 48 mm · 棒身 Ø8 mm</div><p>SMA 公头采用对边 8 mm 的铜质六角螺母。先旋下天线，再提起上壳。蓝色为底盖，10.0 mm 补口与上壳 C 槽合成 Ø6.9 mm 圆孔。</p>';
+  } else if(state.bed) {
+    d.innerHTML='<strong>'+data.beds[bedId].project+'.3mf</strong><p>'+
+    ['先将接头和压片放在补口处，竖直合盖。确认螺纹伸出、卡扣闭合。','用实际 USB 线试插，试装卡扣。将 12、23 两个键帽放进 00 试片右侧检查滑动。','单色正式件共六件。上壳倒置，底盖卡扣朝上。','29 号屏托按屏幕孔距选用。18 号用于辅助校对，焊接另开 AB04-Solder.3mf。13、14 和 24、25 调节轴向间隙。26、27 单边间隙为 0.3 mm。','桌托已单独开启支撑。打印后清理接触面。','第 6 盘单独换透明或乳白透光 PETG。宽肩朝下，出光面轻磨。','与第 2 盘组合使用。上下壳均为石墨色。','1 石墨黑 · 2 蓝 · 3 象牙白 · 4 红。面板保留为一个对象，压片和键帽独立。'][bedId]+'</p>';
+  } else {
+    d.innerHTML='<div class="split"><strong>AB-04 · 双孔法兰版</strong><button id="tail">查看尾线</button></div><div class="num">94 × 40 × 20.4 mm</div><p>安装直式短棒天线后总长约 142 mm，高度不变。拆解距离仅供观察，拆盖前先卸天线。</p>';
+  }
+  if((!state.bed&&f==='P')||(state.bed&&bedId===3))d.insertAdjacentHTML('beforeend','<a href="AB04-Solder.html" style="font-size:13px;color:#195abd">双排针焊接图解与四角测量 ↗</a>');
+  if($('tail'))$('tail').onclick=showTail;
+  $('scaleText').textContent=state.bed?'P2S / 0.4 mm':state.sma?'合盖孔 Ø6.9 mm':state.usb?'USB-C / 21 + 22':'AB-04 / '+keys.filter(visible).length+' 组可见';
+  $('message').textContent=keys.some(visible)?'':'零件已隐藏，点「全部显示」恢复';
+  updateSlider();
+}
+function showTail(){
+  setMode('one');cancelAnimationFrame(anim);clearSelection();
+  state.hidden=new Set(order.filter(k=>k!=='S'&&k!=='M'));
+  state.amount=36;state.focus='S';look('tail');ui();schedule();
+}
+function updateSlider(){
+  const travel=state.usb?(state.hidden.has('C')?16:12):state.sma&&state.hidden.has('A')?20:0;
+  $('amount').value=travel?(state.amount*travel/100).toFixed(1)+' mm':Math.round(state.amount)+'%';$('explode').value=state.amount;
+  pressed($('closed'),state.amount===0);pressed($('open'),state.amount===100);
+}
+function annotate(f) {
+  const layer=$('tags');layer.replaceChildren();
+  if(!f||state.only||!f.nodes.length)return;
+  const {ratio,width,height,ids}=f,W=width/ratio,H=height/ratio;
+  const labels=[],lines=[];
+  const compact=W<760;
+  let minX=W,maxX=0;
+  for(let y=0;y<height;y+=3)for(let x=0;x<width;x+=3)if(ids[y*width+x]){
+    minX=Math.min(minX,x/ratio);maxX=Math.max(maxX,x/ratio);
+  }
+  for(const {g} of f.nodes){
+    const k=g.key,id=g.id;
+    if(state.focus&&k!==state.focus)continue;
+    if(mode==='one'&&state.amount<32&&!state.focus&&!['01','03','12','23','28','S','02','A'].includes(k))continue;
+    let count=0,sumX=0,sumY=0;
+    const jump=Math.max(1,Math.floor(width/600));
+    for(let y=0;y<height;y+=jump)for(let x=0;x<width;x+=jump)if(ids[y*width+x]===id){sumX+=x;sumY+=y;count++;}
+    if(count<5)continue;
+    const cx=sumX/count,cy=sumY/count;
+    const left=Math.abs(cx/width-.5)<.075?['01','D','M','03','H','02'].includes(k):cx<width/2;
+    let best=-Infinity,ax,ay;
+    for(let y=0;y<height;y+=jump)for(let x=0;x<width;x+=jump){
+      if(ids[y*width+x]!==id)continue;
+      const score=state.usb&&k==='M'&&state.amount===0&&cam==='jack'?
+        -Math.abs(x-cx)-Math.abs(y-cy):(left?-x:x)-Math.abs(y-cy)*.65;
+      if(score>best){best=score;ax=x/ratio;ay=y/ratio;}
+    }
+    labels.push({k,left,x:ax,y:ay});
+  }
+  for(const side of [true,false]){
+    const stack=labels.filter(l=>l.left===side).sort((a,b)=>a.y-b.y);
+    const gap=34;
+    if(stack.length*gap>H)continue;
+    let prev=-5;
+    for(let i=0;i<stack.length;i++){
+      const l=stack[i],s=dataFor(l.k),tag=document.createElement('button');
+      tag.innerHTML='<b>'+s[0]+'</b>'+(compact?'':s[1]);
+      tag.title=s[1];tag.setAttribute('aria-label',s[1]);pressed(tag,state.focus===l.k);
+      tag.onclick=()=>choose(l.k);layer.append(tag);
+      const w=tag.offsetWidth;
+      const y=clamp(l.y,Math.max(18,prev+gap),H-18-(stack.length-i-1)*gap);
+      prev=y;
+      const x=side?Math.max(4,Math.min(minX-w-16,l.x-w-42)):Math.min(W-w-4,Math.max(maxX+16,l.x+42));
+      tag.style.left=x+'px';tag.style.top=(y-14)+'px';
+      const end=side?x+w:x,via=side?end+12:end-12;
+      lines.push('<path d="M'+l.x+' '+l.y+' L'+via+' '+y+' H'+end+'"/><circle cx="'+l.x+'" cy="'+l.y+'" r="3" fill="#1458ca" stroke="white"/>');
+    }
+  }
+  layer.insertAdjacentHTML('afterbegin','<svg width="100%" height="100%">'+lines.join('')+'</svg>');
+}
+function draw(quick) {
+  if(mode==='cut')return;
+  const annotated=(mode==='one'||state.sma||state.usb)&&showLabels&&!state.only;
+  $('tags').replaceChildren();
+  for(const {canvas,key,label} of cells){
+    const s=key?{...state,az:views[key][1],el:views[key][2],zoom:1}:state;
+    label.textContent=views[key||cam]?.[0]||'自由视角';
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const padX=annotated?Math.min(w*.155,w<590?56:148):w*.075;
+    const padY=mode==='quad'?Math.min(38,h*.16):Math.min(28,h*.06);
+    const frame=render(canvas,groups,s,quick,[padX,padY]);
+    if(annotated&&!quick)annotate(frame);
+  }
+}
+function schedule(){
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw(true);});
+  clearTimeout(timer);timer=setTimeout(()=>draw(false),120);
+}
+function zoom(x){state.zoom=clamp(state.zoom*x,.55,4);schedule();}
+function slide(to) {
+  cancelAnimationFrame(anim);
+  const from=state.amount,start=performance.now();
+  function tick(t){
+    const u=clamp((t-start)/550,0,1);
+    state.amount=from+(to-from)*u*u*(3-2*u);updateSlider();schedule();
+    if(u<1)anim=requestAnimationFrame(tick);
+  }
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)tick(start+550);
+  else anim=requestAnimationFrame(tick);
+}
+$('closed').onclick=()=>slide(0);$('open').onclick=()=>slide(100);
+$('explode').oninput=e=>{cancelAnimationFrame(anim);state.amount=+e.target.value;updateSlider();schedule();};
+$('camera').onchange=e=>{look(e.target.value);schedule();};
+$('plus').onclick=()=>zoom(1.2);$('minus').onclick=()=>zoom(1/1.2);
+$('fit').onclick=()=>{look(defaultCam());schedule();};
+$('hardware').onclick=()=>{
+  const hide=visible('04')&&visible('S');state.only=state.focus=null;
+  for(const k of ['04','S'])if(hide)state.hidden.add(k);else state.hidden.delete(k);
+  if(hide)state.hidden.add('A');
+  ui();schedule();
+};
+$('antenna').onclick=()=>{
+  if(state.hidden.has('A')){state.hidden.delete('04');state.hidden.delete('S');}
+  toggle('A');
+};
+$('plug').onclick=()=>{
+  cancelAnimationFrame(anim);state.focus=state.only=null;
+  const insert=state.hidden.has('C');
+  if(insert)state.hidden.clear();else state.hidden.add('C');
+  state.amount=insert?100:0;look(defaultCam());ui();schedule();
+};
+$('labels').onclick=()=>{showLabels=!showLabels;ui();schedule();};
+$('color').onclick=()=>{state.mono=false;ui();schedule();};
+$('mono').onclick=()=>{state.mono=true;ui();schedule();};
+$('showAll').onclick=()=>{clearSelection();ui();schedule();};
+$('reset').onclick=()=>{
+  resetScene();showLabels=true;state.mono=false;ui();schedule();
+};
+$('onlyPrint').onchange=e=>{
+  clearSelection();if(e.target.checked)state.hidden=new Set(order.slice(8));ui();schedule();
+};
+$('project').onchange=e=>changeBed(+e.target.value);
+$('plate').onchange=e=>changeBed(+e.target.value);
+$('next').onclick=()=>changeBed((bedId+1)%beds.length);
+$('prev').onclick=()=>changeBed((bedId+beds.length-1)%beds.length);
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode!=='cut')$('showAll').click();});
+look('iso');setMode(['#cut','#sma','#usb','#quad','#beds'].includes(location.hash)?location.hash.slice(1):'one');
+window.addEventListener('hashchange',()=>{if(location.hash==='#cut')setMode('cut')});
+if(location.hash==='#tail')showTail();
+new ResizeObserver(schedule).observe($('viewports'));
+} catch(err) {
+  $('message').textContent='模型载入失败，请用新版 Safari、Chrome 或 Edge 打开。';console.error(err);
+}
+})();
+</script>
+</body>
+</html>

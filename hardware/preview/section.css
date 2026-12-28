@@ -1,0 +1,61 @@
+@media(max-width:1130px){nav button{padding:6px 9px}header{padding:0 16px}}
+@media(max-width:1010px){nav svg{display:none}nav button{padding:6px 7px}nav{gap:1px}}
+@media(max-width:860px){.version{display:none}nav button{font-size:13px;padding:6px 4px}}
+@media(max-width:750px){nav{display:grid;grid-template-columns:repeat(3,1fr)}.version{display:inline}}
+#cutPage{--accent:#1258bd}
+#cutStage{min-width:0;display:flex;flex-direction:column;padding:18px 22px 0;gap:12px;background:radial-gradient(#8398b522 .8px,transparent 1px) 0 0/20px 20px,linear-gradient(145deg,#f7fafe,#eef3f9)}
+.cutBar,.cutTitle,.cutControl,.cutFoot,#cutLegend,.cutSlide,#cutMeasure{display:flex;align-items:center}
+.cutBar,.cutControl,.cutFoot{justify-content:space-between;gap:9px}
+.cutTitle{gap:10px;margin-top:6px}
+.cutTitle b{background:#1b3d65;color:white;letter-spacing:1px;font:600 12px ui-monospace,monospace;padding:4px 9px;border-radius:4px}
+.cutTitle h2{font-size:18px}
+#cutCoord,.cutFoot,#cutNote p,#cutLegend{font-size:12px;color:var(--sub)}
+#cutCoord{margin-left:auto;font:13px ui-monospace,monospace}
+#cutFrame{position:relative;flex:1;min-height:195px;overflow:hidden}
+#cutCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#cutCanvas:active{cursor:grabbing}
+#cutLegend{flex-wrap:wrap;justify-content:center;column-gap:16px;row-gap:4px}
+#cutLegend span{white-space:nowrap}
+#cutLegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;border:1px solid #1234}
+.cutSlide{flex:1;gap:12px}
+.cutSlide label{font:12px ui-monospace,monospace;color:var(--sub);white-space:nowrap}
+#cutRange{width:100%;min-width:35px;margin:0 4px}
+#cutInput{width:84px;border:1px solid #cad7e7;background:white;border-radius:6px;height:33px;padding-left:7px;font:13px ui-monospace,monospace;color:var(--accent)}
+#cutMeasure{background:white;border:1px solid var(--line);border-radius:12px;padding:13px 3px;gap:0}
+#cutMeasure div{flex:1;padding-left:4%;border-left:1px solid var(--line)}
+#cutMeasure div:first-child{border:0}
+#cutMeasure span{display:block;color:var(--sub);font-size:12px}
+#cutMeasure b{font:600 clamp(18px,1.55vw,24px) ui-monospace,monospace;color:#1d456f}
+#cutMeasure small{color:var(--sub);font-size:12px;margin-left:4px}
+#cutMeasure .tight{color:#bc4124}
+.cutFoot{margin-top:-5px;min-height:35px;padding-bottom:5px}
+.cutFoot button{color:var(--accent);font-weight:550}
+#cutMap{width:calc(100% - 32px);margin:0 auto 10px;flex:none;height:87px;background:#f5f8fc;border-radius:8px;cursor:crosshair}
+#cutList{padding:0 13px 12px}
+#cutList button{padding:7px 9px;gap:10px;display:flex;width:100%;justify-content:flex-start;min-height:37px;text-align:left;font-size:13px}
+#cutList button[aria-pressed=true] b{color:white;background:var(--blue)}
+#cutList small{font:11px ui-monospace,monospace;margin-left:auto;color:var(--sub)}
+#cutList .code{width:22px}
+#cutNote{margin-top:auto;padding:16px 21px;border-top:1px solid var(--line);background:#f8fafc}
+#cutNote strong{font-weight:650}
+#cutNote p{margin:6px 0 0;line-height:1.75;font-size:13px}
+#cutNote summary{font-size:12px;margin-top:10px;cursor:pointer;color:var(--accent)}
+#cutJump{display:none}
+@media(max-width:1000px){#cutStage{padding:14px 14px 0}.cutFoot span{font-size:11px}#cutMeasure div{padding-left:2.5%}.cutBar .pair button{padding:4px 6px}}
+@media(max-width:750px){
+ #cutStage{padding:12px;gap:9px}
+ #cutFrame{height:clamp(230px,42dvh,410px);flex:none}
+ #cutJump{display:block;align-self:stretch;border:1px solid #cad7e7;background:white;padding:7px}
+ #cutList,.cutTitle,#cutSide .head{display:none}
+ .cutSlide{width:100%}.cutControl{flex-direction:column}
+ #cutMap{margin:10px auto}
+ #cutMeasure{padding:9px 0}
+ #cutMeasure div{padding:0 5px;text-align:center}
+ #cutMeasure span{font-size:11px}
+ #cutMeasure b{font-size:16px}
+ #cutMeasure small{margin-left:2px;font-size:10px}
+ .cutFoot span{display:none}
+ .cutFoot{justify-content:center}
+ #cutLegend{font-size:11px;column-gap:8px}
+}
+@media(max-width:410px){.cutBar .pair button{font-size:11px;padding:3px 4px}.cutBar{gap:2px}.cutBar .pair{gap:0}.cutFoot span{font-size:10px}}

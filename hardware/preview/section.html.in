@@ -1,0 +1,24 @@
+<main id="cutPage" hidden>
+ <section id="cutStage">
+  <div class="cutBar">
+   <div class="pair"><button id="cut3d">立体剖切</button><button id="cut2d">平面剖视</button></div>
+   <div class="pair"><button id="cutLabel">标注</button><button id="cutOut" aria-label="缩小剖面">−</button><button id="cutIn" aria-label="放大剖面">＋</button><button id="cutFit">适应窗口</button></div>
+  </div>
+  <div class="cutTitle"><b id="cutId"></b><h2 id="cutHeading"></h2><span id="cutCoord"></span></div>
+  <select id="cutJump" aria-label="选取剖面"></select>
+  <div id="cutFrame"><canvas id="cutCanvas" aria-label="整机剖面，可拖动平移和缩放"></canvas></div>
+  <div id="cutLegend"></div>
+  <div class="cutControl">
+   <div class="pair" id="cutAxis"><button data-plane="1">纵剖 Y</button><button data-plane="0">横剖 X</button><button data-plane="2">水平 Z</button></div>
+   <div class="cutSlide"><input id="cutRange" type="range" step="0.01" aria-label="移动剖切面"><label><input id="cutInput" type="number" step="0.01" aria-label="剖切面位置"> mm</label></div>
+  </div>
+  <div id="cutMeasure"></div>
+  <div class="cutFoot"><span id="cutHint"></span><div class="pair"><button id="cutSave">保存本剖面 ↓</button><button id="cutReport">导出分析图 ↓</button></div></div>
+ </section>
+ <aside id="cutSide">
+  <div class="head"><h2>剖切位置</h2><button id="cutBack">回到中轴</button></div>
+  <canvas id="cutMap" aria-label="点击定位剖面"></canvas>
+  <div id="cutList"></div>
+  <div id="cutNote"></div>
+ </aside>
+</main>

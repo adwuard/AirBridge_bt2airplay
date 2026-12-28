@@ -1,0 +1,72 @@
+{
+  "name": "AirBridge-AB04",
+  "owner_uuid": "",
+  "creator_uuid": "",
+  "modifier_uuid": "",
+  "created_at": "2026-12-28 14:39:41",
+  "updated_at": "2026-12-28 14:39:41",
+  "content": "",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "",
+  "branch_uuid": "",
+  "pcb_count": 1,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "323513c018090490": {
+        "uuid": "323513c018090490",
+        "title": "AB-04",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "0f0e8d90af3fcf1d": {
+        "uuid": "0f0e8d90af3fcf1d",
+        "name": "HMI",
+        "board": "323513c018090490",
+        "source": "",
+        "version": "1798439981451",
+        "updateTime": 1798439981451
+      }
+    },
+    "sheets": {
+      "552034bffe0bd30e": {
+        "uuid": "552034bffe0bd30e",
+        "title": "Connectors",
+        "schematic_uuid": "0f0e8d90af3fcf1d",
+        "zIndex": 1,
+        "source": "",
+        "version": "1798439981451",
+        "updateTime": 1798439981451
+      }
+    },
+    "pcbs": {
+      "bc9f4b41bff2a15f": {
+        "uuid": "bc9f4b41bff2a15f",
+        "title": "HMI-04",
+        "board": "323513c018090490",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1798440008130",
+        "updateTime": 1798440008130
+      }
+    },
+    "panels": {},
+    "blockSymbols": {},
+    "owner": {
+      "uuid": ""
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "",
+    "settings": {}
+  }
+}

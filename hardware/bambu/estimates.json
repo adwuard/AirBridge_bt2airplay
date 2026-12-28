@@ -1,0 +1,66 @@
+[
+  {
+    "project": "AB04-P2S",
+    "plate": 1,
+    "minutes": 36,
+    "grams": 8.03,
+    "changes": 0,
+    "support": false
+  },
+  {
+    "project": "AB04-P2S",
+    "plate": 2,
+    "minutes": 46,
+    "grams": 12.51,
+    "changes": 0,
+    "support": false
+  },
+  {
+    "project": "AB04-P2S",
+    "plate": 3,
+    "minutes": 80,
+    "grams": 30.44,
+    "changes": 0,
+    "support": false
+  },
+  {
+    "project": "AB04-P2S",
+    "plate": 4,
+    "minutes": 16,
+    "grams": 2.1,
+    "changes": 0,
+    "support": false
+  },
+  {
+    "project": "AB04-P2S",
+    "plate": 5,
+    "minutes": 30,
+    "grams": 5.66,
+    "changes": 0,
+    "support": true
+  },
+  {
+    "project": "AB04-P2S",
+    "plate": 6,
+    "minutes": 10,
+    "grams": 0.22,
+    "changes": 0,
+    "support": false
+  },
+  {
+    "project": "AB04-P2S-AMS",
+    "plate": 1,
+    "minutes": 67,
+    "grams": 25.6,
+    "changes": 0,
+    "support": false
+  },
+  {
+    "project": "AB04-P2S-AMS",
+    "plate": 2,
+    "minutes": 84,
+    "grams": 23.58,
+    "changes": 31,
+    "support": false
+  }
+]

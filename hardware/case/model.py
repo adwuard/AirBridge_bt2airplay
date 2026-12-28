@@ -1,0 +1,678 @@
+"""AirBridge • AB-04. All dimensions mm. X goes from USB-C to SMA."""
+from pathlib import Path
+import struct
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'pcb'))
+from hmi_shape import RESET_X, RESET_Y, outline_points, vias
+import numpy as np
+from manifold3d import Manifold as M, CrossSection as CS, Error, JoinType
+HERE=Path(__file__).resolve().parent
+W,D,H=94.,40.,20.4
+WALL,TOP,SEAM=2.2,1.6,1.8
+PCB_X,PCB_Z=-44.0,3.6 # left PCB edge and underside
+PCB_W,PCB_L=27.94,53.80
+CARD_X,CARD_Z=-1.5,11.2
+DISPLAY_X,DISPLAY_Y=CARD_X-4.5,-2.54
+RX,RY=PCB_X+RESET_X,RESET_Y-15
+RESET_D=5.4
+RADIAL_GAP=.20
+def reset_reveal():
+    return M.batch_hull([disc(RX,RY,z,d,.02) for z,d in
+        [(H-.4,RESET_D),(H+1.62,RESET_D)]])
+def reset_cap(clearance=.2,radial=RADIAL_GAP):
+    stem=RESET_D-2*radial
+    # Same actuator as SW1. A small captured cap sits .2 below the face at its upper stop.
+    z=CARD_Z+1.6+4.3+clearance
+    return disc(RX,RY,z,6.7,H-TOP-z)+M.batch_hull([
+        disc(RX,RY,z0,d,.01) for z0,d in [(H-TOP-.2,stem),(H+1.29,stem),(H+1.39,stem-.2)]])
+def b3f(x,y):
+    return rect(x,y,6,6,12.8,3.4)+disc(x,y,16.2,3.5,.9)
+def switch_pins():
+    return [(x+dx,y+dy) for x,y in ((BUTTON_X,0),(RX,RY))
+            for dx in (-3.25,3.25) for dy in (-2.25,2.25)]
+BUTTON_X,BUTTON_D=CARD_X+16.5,9.8
+# USB reference frames in assembly coordinates. Metal face is recessed
+# 1.35 mm from the case. Keep cable rubber and jack clearances independent.
+USB_Z,USB_FACE=7.,-45.65
+JACK_W,JACK_H,JACK_R=8.95,3.30,1.45
+PLUG_W,PLUG_H,PLUG_R=15.,7.6,2.
+JACK_GAP,PLUG_GAP=.30,.30
+USB_W,USB_H,USB_R=PLUG_W+2*PLUG_GAP,PLUG_H+2*PLUG_GAP,PLUG_R+PLUG_GAP
+USB_STEP=USB_FACE+.22
+USB_CHAMFER,USB_SEAM,USB_TAB=.30,.20,18.8
+SMA_Z,SMA_D=10.2,6.9
+# Split the antenna wall at the connector axis. The lower tongue closes
+# the downward slot without trapping a prewired bulkhead in the lid.
+SMA_SLOT,SMA_SIDE_GAP,SMA_SEAM=10.4,.20,.24
+SMA_TONGUE=SMA_SLOT-2*SMA_SIDE_GAP
+SMA_FACE_GAP=.12
+# Maixun A/B SMA-KF, through holes. Never use the M2 tapped variant.
+F_WIDTH,F_HEIGHT,F_PITCH,F_HOLE,F_THICK=16.,5.5,12.,2.5,1.6
+F_FACE=47.-WALL
+F_BACK=F_FACE-F_THICK
+F_KEY=F_BACK-2.
+
+VIEW_W,VIEW_D=25.2,15.6
+CLIP_X=(-31.,28.)
+OUTLINE=[(-47,-16.5),(-39,-20),(39,-20),(47,-12),(47,12),(39,20),(-38,20),(-47,16.5)]
+def rect(x,y,w,d,z,h,r=0):
+    if not r:return M.cube((w,d,h)).translate((x-w/2,y-d/2,z))
+    return CS.square((w-2*r,d-2*r),center=True).offset(r,quality=72).extrude(h).translate((x,y,z))
+def disc(x,y,z,d,h,n=96):
+    return M.cylinder(h,d/2,quality=n).translate((x,y,z))
+def side(x,z,d,l,n=96):
+    return disc(0,0,0,d,l,n).rotate((0,90,0)).translate((x,0,z))
+def outline(p,inset=0):
+    return CS.hull_points(np.array(p,dtype='d')).offset(-inset,JoinType.Miter)
+def skin(p,levels):
+    return M.batch_hull([outline(p,s).extrude(.01).translate((0,0,z)) for z,s in levels])
+def panel(p,h,b=.45,z=H):
+    return skin(p,[(z,0),(z+h-b,0),(z+h-.01,b)])
+def slot(x,y,w,d,rot):
+    return rect(0,0,w,d,H-.5,5).rotate((0,0,rot)).translate((x,y,0))
+# Port centered over the Waveshare RGB indicator, 9.15 mm from the PCB end.
+# Keep light from the charge and power indicators outside the short opaque collar.
+LED_X, LED_Y, LED_A = PCB_X+9.15, 0., -24
+def led_slot(w,d,z,h):
+    return rect(0,0,w,d,z,h).rotate((0,0,LED_A)).translate((LED_X,LED_Y,0))
+def led_port():
+    return led_slot(2.6,7.0,8.,15.)
+def light_well():
+    # Printed with the lid face down. The walls flare toward the LED.
+    outer=M.batch_hull([led_slot(5,9,18.65,.30),led_slot(7.1,9.,9.45,.1)])
+    inner=M.batch_hull([led_slot(2.6,7,18.72,.3),led_slot(4.9,7,9.2,.12)])
+    return outer-inner
+def diffuser():
+    # Insert from outside after closing the case. Faceplate traps the flange.
+    return led_slot(4.60,8.4,H-.8,.60)+led_slot(2.10,6.50,7.2,H-.8-7.2+.01)
+def armor():
+    p={}
+    p['03-blue-key']=panel([(4.3,-8),(7,-14),(18,-14),(23.5,-8),(23.5,8),(17,14),(7,14),(4.3,8)],1.65,.48)
+    p['03-blue-key']-=disc(BUTTON_X-4,0,H-1,BUTTON_D,5)
+    for i in range(3): p['03-blue-key']-=slot(20,-3+i*3,3.95,1.15,32)
+    p['04-blue-spine']=panel([(-25,12.2),(-24,10.7),(-1,10.7),(4.5,16.7),(-24,16.7)],1.75,.5)
+    p['05-white-wing']=panel([(-43.6,-9.2),(-37,-16.3),(-27,-16.3),(-21.2,-9.8),
+        (-21.2,9.8),(-27,16.3),(-36.5,16.3),(-43.6,9.2)],1.8,.65)
+    for i in range(5): p['05-white-wing']-=slot(LED_X+(i-1)*2.85,LED_Y,1.35,11-abs(2-i)*1.8,LED_A)
+    p['06-white-chin']=panel([(-25,-12.2),(-24,-10.7),(-1,-10.7),(4.5,-16.7),(-24,-16.7)],1.55,.4)
+    for i in range(3): p['06-white-chin']-=slot(-21.25+i*2.4,-13.65,1.15,3.3,-25)
+    # Through-cut LINK stencil, backlit visually by the dark housing.
+    for x in (-12.65,-9.35,-7.5,-5.32,-3.48):
+        p['06-white-chin']-=slot(x,-13.7,.8,3.45,0)
+    for x,y,w,h,r in [(-11.93,-15.04,2.22,.77,0),(-6.41,-13.7,.79,3.74,35),
+                        (-2.42,-12.94,.81,2.54,-48),(-2.42,-14.46,.81,2.54,48)]:
+        p['06-white-chin']-=slot(x,y,w,h,r)
+    p['07-red-flank']=panel([(24.5,-14.8),(30,-8),(35.5,-8),(42.6,-11),(36.8,-16.55),(26,-16.55)],1.7)
+    p['08-white-tip']=panel([(29,-6.7),(34.8,-6.7),(43.8,-6.4),(43.8,8.8),
+                              (36.7,16.55),(29,16.55),(29,12.7),(29,8.9)],1.65)
+    for y in (-2.2,.65,3.5):p['08-white-tip']-=slot(35.6,y,10,1.26,0)
+    p['09-red-tag']=panel([(-37.5,9),(-35,12.3),(-30,12.3),(-32.5,9)],.85,.22,H+1.8)
+    p['10-red-tag']=panel([(30.6,10),(32.1,13.4),(37,13.4),(35,10)],.95,.25,H+1.65)
+    p['11-white-tag']=panel([(-23,12.5),(-20.5,15),(-10,15),(-12.5,12.5)],.9,.2,H+1.75)
+    for name in ('03-blue-key','04-blue-spine','06-white-chin','11-white-tag'):
+        p[name]=p[name].translate((4,0,0))
+    p['06-white-chin']=p['06-white-chin'].translate((0,16.7,0)).scale((1,.65,1)).translate((0,-16.7,0))
+    p['04-blue-spine']=p['04-blue-spine'].translate((0,16.7*-1,0)).scale((1,1.34,1)).translate((0,16.7,0))
+    # A continuous 0.8 mm backer ties all colours together. Six top Z levels.
+    zmap={3:(0,1.65,.8,1.6),4:(0,1.75,.8,1.8),5:(0,1.8,.8,1.8),
+          6:(0,1.55,.8,1.6),7:(0,1.7,.8,1.8),8:(0,1.65,.8,1.8),
+          9:(1.8,.85,1.8,2.2),10:(1.65,.95,1.8,2.2),11:(1.75,.9,1.8,2.2)}
+    for name,m in p.items():
+        z,h,low,high=zmap[int(name[:2])]
+        p[name]=m.translate((0,0,-H-z)).scale((1,1,(high-low)/h)).translate((0,0,H+low))
+    # Only the illuminated slit. The original cut is 1.35 x 9.20.
+    # Widen by 0.40 on each side across the last two 0.20 mm layers.
+    p['05-white-wing']-=M.batch_hull([led_slot(1.15,9.,H+1.30,.01),
+                                      led_slot(2.35,10.20,H+1.9,.01)])
+    carrier=outline(OUTLINE,2.55).extrude(.8).translate((0,0,H))
+    carrier-=disc(BUTTON_X,0,H-1,BUTTON_D,4)
+    carrier-=rect(DISPLAY_X,DISPLAY_Y,28.5,19.7,H-1,4,2)
+    p['03-blue-key']-=reset_reveal()
+    p['02-graphite-backer']=carrier-reset_reveal()-led_slot(1.95,6.20,H-.3,1.4)
+    return p
+def faceplate():
+    # Boolean union for a single material; multi-material regions share faces.
+    a=M()
+    for part in armor().values(): a+=part
+    return a
+def cap(clearance=.2,radial=RADIAL_GAP):
+    stem=BUTTON_D-2*radial
+    # Loose captive plunger, brim down for printing. 4.3 mm Omron B3F-1000.
+    z=CARD_Z+1.6+4.3+clearance
+    crown=H+2.45
+    return disc(BUTTON_X,0,z,11.4,H-TOP-z)+M.batch_hull([
+        disc(BUTTON_X,0,height,diam,.01) for height,diam in
+        [(H-TOP-.2,stem),(crown-.22,stem),(crown,stem-.44)]])
+def usb(x,z,w,h,length,r):
+    return rect(0,0,h,w,0,length,r).rotate((0,90,0)).translate((x,0,z))
+def receptacle():
+    return usb(USB_FACE,USB_Z,JACK_W,JACK_H,6.2,JACK_R)
+def plug_body():
+    return usb(USB_FACE-10.35,USB_Z,PLUG_W,PLUG_H,10.3,PLUG_R)
+def port():
+    # One cutter for both halves. Constant normal gap even around corners.
+    x=-W/2
+    c=USB_CHAMFER
+    lead=M.batch_hull([usb(x-.1,USB_Z,USB_W+2*c,USB_H+2*c,.1,USB_R+c),
+                       usb(x+c,USB_Z,USB_W,USB_H,.01,USB_R)])
+    pocket=usb(x+c-.005,USB_Z,USB_W,USB_H,USB_STEP-x-c+.005,USB_R)
+    throat=usb(USB_STEP-.1,USB_Z,JACK_W+2*JACK_GAP,JACK_H+2*JACK_GAP,
+               2.5,JACK_R+JACK_GAP)
+    return lead+pocket+throat
+def usb_land(upper):
+    # Back the close-fitting lip to X=-44.35, 0.35 clear of the PCB.
+    # Ramp the back face out from the wall in each half's print direction.
+    z=USB_Z+(USB_SEAM/2 if upper else -USB_SEAM/2)
+    s=1 if upper else -1
+    def band(height,end):
+        return rect((-45.2+end)/2,0,end+45.2,14.4,height,.01)
+    return M.batch_hull([band(z-(.01 if not upper else 0),-44.35),
+                         band(USB_Z+s*4.65,-44.35),
+                         band(USB_Z+s*5.25,-44.91)])
+def sma_port():
+    # Cut both halves with the very same bore, collar recess and lead-in.
+    chamfer=M.batch_hull([side(46.46,SMA_Z,12.4,.01),side(47.03,SMA_Z,13.54,.01)])
+    return side(42,SMA_Z,SMA_D,8)+side(46,SMA_Z,12.4,3)+chamfer
+def sma_tongue():
+    x=F_FACE+SMA_FACE_GAP
+    high=SMA_Z-SMA_SEAM/2
+    # Continue the outside bevel at the parting line, with overlap at the root.
+    stock=skin(OUTLINE,[(SEAM-.12,1.03),(SEAM+1,0),(high-.01,0)])
+    return (stock ^ rect(x+1.5,0,3,SMA_TONGUE,1.5,high)) - sma_port()
+def latch(x,s):
+    y=D/2-WALL-.35
+    stem=rect(x,y-.675,8,1.35,SEAM-.15,14.2)
+    root=M.batch_hull([rect(x,y-1.05,8,2.1,SEAM-.1,.2),
+                       rect(x,y-.675,8,1.35,SEAM+1.5,.1)])
+    nose=M.batch_hull([rect(x,y-.6,8,1,z,.12) for z in (14.05,17.52)]+
+                      [rect(x,y+.39,8,1.06,z,.12) for z in (14.97,15.57)])
+    a=stem+root+nose
+    return a if s==1 else a.mirror((0,1,0))
+# The face of each stop is dimensioned from the actual board outline.
+STOP_X,STOP_Y,STOP_Z=.18,.18,.15
+def board_seat():
+    pads=M()
+    for s in (-1,1):
+        for x in (-33,-6):
+            pads+=rect(x,s*9.15,5.5,2.25,SEAM-.1,PCB_Z-SEAM+.1,.35)
+        for x in (-20,-4):
+            pads+=rect(x,s*(PCB_W/2+STOP_Y+.8),6,1.6,SEAM-.1,5.36-SEAM+.1,.28)
+        # Front shoulders bear against bare PCB, outside the USB receptacle.
+        pads+=rect(PCB_X-STOP_X-.72,s*8.92,1.44,2.86,SEAM-.1,5.18-SEAM+.1,.24)
+        pads+=rect(PCB_X+PCB_L+STOP_X+.80,s*9.15,1.6,3.8,SEAM-.1,5.18-SEAM+.1,.24)
+    # Taper only the entry 0.4 mm of the eight stops, preserving the seating faces.
+    for s in (-1,1):
+        pads-=M.batch_hull([rect(-12,s*(PCB_W/2+STOP_Y-1.0+offset),30,2.,z,.01)
+                           for z,offset in ((4.95,0),(5.55,.60))])
+    for x,s in ((PCB_X-STOP_X,-1),(PCB_X+PCB_L+STOP_X,1)):
+        pads-=M.batch_hull([rect(x+s*(offset-.8),0,1.6,24,z,.01)
+                           for z,offset in ((4.77,0),(5.37,.60))])
+    return pads
+def hold_downs():
+    # Limit lift through the soldered HMI rails, not the screen or connector.
+    z=CARD_Z+1.6+STOP_Z
+    solid=M()
+    for sign in (-1,1):
+        solid+=rect(-42.38,sign*12.48,1.84,2.86,z,H-TOP-z+.2,.25)
+    for x,y,w in [(19.48,9.8,2.4),(15,-11.6,4.8)]:
+        solid+=rect(x,y,w,4.3,z,H-TOP-z+.2,.26)
+    return solid
+def top():
+    a=skin(OUTLINE,[(SEAM,.97),(SEAM+1,0),(H-2.45,0),(H-.01,2.45)])
+    a-=outline(OUTLINE,WALL).extrude(H-TOP+1).translate((0,0,-1))
+    for s in (-1,1):
+        for x in CLIP_X:
+            a-=M.batch_hull([rect(x,s*(D/2-WALL-.2),9.25,w,z,.05)
+                           for z,w in [(SEAM-.12,2.3),(SEAM+1.18,.25)]])
+            a-=M.batch_hull([rect(x,s*(D/2-WALL-.1),9.05,w,z,.08)
+                           for z,w in [(14.05,.25),(14.97,2.12),(15.88,2.12),(16.99,.25)]])
+    for s in (-1,1):a-=rect(-44.72,s*9.9,2.26,2,SEAM-.3,3.95)
+    a+=hold_downs()
+    # The shaft enters from below. Keep both flange guide rails intact.
+    a-=sma_port()
+    a-=rect(46,0,3.2,SMA_SLOT,0,SMA_Z+SMA_SEAM/2)
+    for s in (-1,1):
+        a+=rect(42.85,s*(F_WIDTH/2+.95),4.15,1.4,4.2,14.8)
+        a+=rect(42.85,s*6,4.15,4.7,13.5,5.5)
+        # Access to EN and BOOT with the decorative plate removed.
+        a-=disc(-35.15,s*7.4,18,3.2,4)
+
+    a+=usb_land(True)
+    a-=port()
+    a-=rect(-46,0,6,USB_TAB+.4,0,USB_Z+USB_SEAM/2)
+    a-=disc(BUTTON_X,0,H-5,BUTTON_D,8)
+    a-=disc(RX,RY,H-5,RESET_D,8)
+    a=(a+light_well())-led_port()-led_slot(5.,8.8,H-.8,1.)
+    # Local recess under the screen rim. The outer face stays flat.
+    a-=rect(DISPLAY_X,DISPLAY_Y,28.4,19.2,H-TOP-.1,.7,.80)
+    a-=M.batch_hull([rect(DISPLAY_X,DISPLAY_Y,VIEW_W+2*s,VIEW_D+2*s,z,.01,1.35+s)
+                    for z,s in [(H-4,0),(H-1,0),(H-.01,1),(H+.12,1)]])
+    for s in (-1,1):
+        for i in range(6):
+            a-=rect(0,0,1.52,9.8,0,1.35).rotate((0,0,-27*s)).rotate((90,0,0)).translate((s*(5+i*3.25),-19.28,12.3))
+    a-=rect(0,-20,12,3,SEAM-.35,1.2,.8)
+    return a
+def base():
+    a=skin(OUTLINE,[(0,1.6),(.7,.9),(SEAM-.01,.9)])
+    for s in (-1,1):
+        for x in CLIP_X:a+=latch(x,s)
+        # The right supports take the button load. Left side is soldered to the ESP.
+        if s>0:
+            # Support the FR-4 between the solder fillets. Limit width to retain clearance.
+            a+=rect(RX,RY,3.4,6.2,SEAM-.1,CARD_Z-SEAM+.1,.55)
+        else:a+=rect(15,-9.5,6,5,SEAM-.1,CARD_Z-SEAM+.1,.8)
+        a+=rect(16,s*16,7,1.35,SEAM-.1,CARD_Z-SEAM+1.5,.35)
+        if s<0: a+=rect(22.5,s*10,1.35,6,SEAM-.1,CARD_Z-SEAM+1.5,.35)
+        # Rear fences rise behind the key only once the bottom is snapped on.
+        a+=rect(F_KEY-1.4,s*6,2.4,3.8,SEAM-.1,11.35)
+        a+=rect(F_BACK+.8,s*6,1.2,3.7,SEAM-.1,5.5)
+        a+=rect(F_KEY+1,s*6,2.4,3.7,SEAM-.1,2.35)
+    a+=board_seat()
+    # Four lands support the underside. The centre stays clear of solder.
+    a+=skin(OUTLINE,[(SEAM-.12,1.03),(SEAM+1,0),(USB_Z-USB_SEAM/2-.01,0)]) ^ rect(-46.20,0,2.65,USB_TAB,1.5,6)
+    a+=usb_land(False)
+    a-=port()
+    a+=sma_tongue()
+    # Cable anchor. A loose tie passes perpendicular to the coax.
+    a+=rect(26,0,4,9,SEAM-.15,3.65,.7)-rect(26,0,6,4,SEAM,2)
+    return a
+def flange():
+    body=usb(F_BACK,SMA_Z,F_WIDTH,F_HEIGHT,F_THICK,1.3)
+    for sign in (-1,1):
+        body-=side(F_BACK-.1,SMA_Z,F_HOLE,F_THICK+.2).translate((0,sign*F_PITCH/2,0))
+    return body+side(F_FACE-.05,SMA_Z,6.35,8.05)+side(33.6,SMA_Z,5.3,F_BACK-33.59)
+
+# Purchased straight SMA stub. Exposed length is measured from the right wall.
+# Blind socket represents thread clearance. The internal RF elements are omitted.
+ANT_LENGTH,ANT_DIAMETER,ANT_HEX_AF=48.,8.,8.
+ANT_HEX_RADIUS=ANT_HEX_AF/np.sqrt(3)
+ANT_TIP=W/2+ANT_LENGTH
+# Warm copper on the removable SMA coupling only. The fixed jack is unchanged.
+ANT_COPPER='dd8c5a'
+def short_antenna():
+    z=SMA_Z
+    # The wrench size is across opposite flats. Cut the two end bevels
+    # on a lathe profile to leave the six faces flat along their length.
+    ang=np.arange(6)*np.pi/3
+    outline=ANT_HEX_RADIUS*np.column_stack((np.cos(ang),np.sin(ang)))
+    blank=CS([outline]).extrude(8.).translate((0,0,46.55))
+    outer=ANT_HEX_RADIUS+.12
+    end=ANT_HEX_AF/2-.10
+    turned=CS([[(0,46.55),(end,46.55),(outer,47.04),
+                (outer,54.06),(end,54.55),(0,54.55)]]).revolve(quality=120)
+    bore=side(46,z,6.86,7.25)
+    grip=(blank^turned).rotate((0,90,0)).translate((0,0,z))-bore
+    rim=side(54.55,z,7.5,1.1)
+    # Revolve the rubber jacket on the connector axis. Two shallow relief
+    # grooves at the root and a radiused end leave one continuous short rod.
+    R=ANT_DIAMETER/2
+    profile=[(0,55.65),(R+.35,55.65),(R+.35,56.7),(R+.17,56.88)]
+    for x in (57.,58.55):
+        profile.extend([(R-.22,x),(R-.22,x+.4),(R+.17,x+.56),
+                        (R+.17,x+1.24),(R+.06,x+1.4)])
+    fillet=1.85
+    profile.extend((R-fillet+fillet*np.cos(a),ANT_TIP-fillet+fillet*np.sin(a))
+                   for a in np.linspace(0,np.pi/2,17))
+    profile.append((0,ANT_TIP))
+    jacket=CS([profile]).revolve(quality=96).rotate((0,90,0)).translate((0,0,z))
+    return [('Antenna grip',ANT_COPPER,grip),('Antenna rim',ANT_COPPER,rim),
+            ('Antenna stub','242932',jacket)]
+
+def check_end_fits(lid,plate):
+    # Sweep the seated plug to the outside. Offset both bodies together at
+    # each corner of a proposed alignment budget, not a measured tolerance.
+    for dy in (-.16,0,.16):
+        for dz in (-.16,0,.16):
+            socket=receptacle().translate((.12,dy,dz))
+            sweep=usb(-66,USB_Z+dz,PLUG_W,PLUG_H,66+USB_FACE-.05+.12,PLUG_R)
+            sweep=sweep.translate((0,dy,0))
+            for shell in (lid,plate):
+                assert (socket^shell).volume()<1e-6, ('USB socket',dy,dz)
+                assert (sweep^shell).volume()<1e-6, ('USB plug',dy,dz)
+    print('USB inner',JACK_W+2*JACK_GAP,JACK_H+2*JACK_GAP,'outer pocket',USB_W,USB_H)
+    parts=short_antenna()
+    thread=side(F_FACE,SMA_Z,6.50,8.11)
+    for label,_,part in parts:
+        assert part.status()==Error.NoError and len(part.decompose())==1,label
+        for other in (lid,plate,thread):
+            assert (part^other).volume()<1e-6,label
+        assert (tilt(part)^stand()).volume()<1e-6,label
+    # A circumscribed cylinder covers the nut corners at every rotation.
+    sweep=side(46.55,SMA_Z,2*ANT_HEX_RADIUS/np.cos(np.pi/96),12)
+    for shell in (lid,plate):
+        assert (sweep^shell).volume()<1e-6
+    vertices=parts[0][-1].to_mesh().vert_properties
+    yz=vertices[:,1:3]-[0,SMA_Z]
+    a=np.arange(6)*np.pi/3
+    assert np.allclose((yz@np.array([np.cos(a),np.sin(a)])).max(0),ANT_HEX_AF/2)
+    assert np.isclose(np.linalg.norm(yz,axis=1).max(),ANT_HEX_RADIUS)
+    boxes=np.array([solid.bounding_box() for _,_,solid in parts])
+    assert np.allclose(boxes[:,1:3]+boxes[:,4:6],(0,2*SMA_Z))
+    assert np.allclose(boxes[:-1,3],boxes[1:,0]) and np.isclose(boxes[-1,3],ANT_TIP)
+    assert boxes[:,2].min()>0 and boxes[:,5].max()<H
+    print('Straight SMA stub, exposed / overall X (mm)',ANT_LENGTH,W+ANT_LENGTH)
+
+def saddle(dia=2.05):
+    # Print back-down, pins up. Engages both unthreaded 2.5 mm holes.
+    a=rect(F_KEY+1,0,2,F_WIDTH,4.3,8.9)-rect(F_KEY+1,0,4,7.2,6.55,10)
+    for sign in (-1,1):
+        pin=side(F_BACK-.1,SMA_Z,dia,1.1)+M.batch_hull([
+            side(F_BACK+.98,SMA_Z,dia,.02),side(F_BACK+1.24,SMA_Z,dia-.50,.01)])
+        a+=pin.translate((0,sign*F_PITCH/2,0))
+    return a
+def route():
+    # 100 mm overall estimate. Oval service loop, low entry, high exit.
+    from math import pi,cos,sin
+    points=[(4.8,-6.84,8.15),(8.5,-6.84,8.15)]
+    for t in np.linspace(0,1,21)[1:]:
+        u=t*t*(3-2*t)
+        points.append((8.5+16.5*t,-6.84*(1-u),8.15-1.45*u))
+    r,left,right=7.1,26.3,29.3
+    for i in range(2):
+        for a in np.linspace(-pi/2+i*pi,pi/2+i*pi,37):
+            turns=(a+pi/2)/(2*pi)
+            points.append(((left if i else right)+r*cos(a), r+r*sin(a),6.7+3.5*turns))
+    points.append((33.03,0,10.2))
+    return points
+def cable():
+    pts=[M.sphere(.565,quality=12).translate(v) for v in route()]
+    return M.batch_boolean([M.batch_hull([a,b]) for a,b in zip(pts,pts[1:])],__import__('manifold3d').OpType.Add)
+def pinxy():
+    return [(PCB_X+4.04+2.54*i,sign*12.7) for sign in (1,-1) for i in range(19)]
+def upperpcb():
+    a=CS([outline_points()[:-1]]).extrude(1.6).translate((PCB_X,-15,CARD_Z))
+    assert a.volume()>2000
+    for x,y in vias:a-=disc(x+PCB_X,y-15,11,.30,2,16)
+    for x,y in pinxy()+[(DISPLAY_X-3.81+2.54*i,12+DISPLAY_Y) for i in range(4)]+switch_pins():
+        a-=disc(x,y,11,1,2,24)
+    return a
+def hmi_ink():
+    # Component-side plotted stroke legend for the HMI board assembly.
+    from legend import art
+    from shapely import LineString, union_all, orient_polygons
+    g=orient_polygons(union_all([LineString(path).buffer(w/2,quad_segs=5) for side,w,path in art() if side=='F' and w]))
+    curves=[list(loop.coords)[:-1] for item in g.geoms for loop in (item.exterior,*item.interiors)]
+    return CS(curves).extrude(.012).translate((PCB_X,-15,CARD_Z+1.6))
+def headers():
+    # .64 square pins, chamfered 2.54 mm insulators.
+    a=M()
+    for x,y in pinxy():
+        a+=rect(x,y,2.54,2.54,5.2,2.54,.35)+rect(x,y,.64,.64,2.9,10.6)
+    return a
+J2_GAP=2.54
+OLED_BASE,OLED_THICK=CARD_Z+1.6+J2_GAP,1.6
+GLASS_TOP=OLED_BASE+OLED_THICK+2.
+def j2_body():
+    b=rect(*oledxy(0,12),10.16,2.54,CARD_Z+1.6,J2_GAP,.23)
+    for x in (-3.81,-1.27,1.27,3.81):
+        b-=rect(*oledxy(x,12),.65,.65,12.7,3.)
+        for z in (12.7,OLED_BASE-.06):
+            b-=disc(*oledxy(x,12),z,1.86,.18,32)
+    return b
+def oledxy(dx,dy):return DISPLAY_X+dx,DISPLAY_Y+dy
+def oled_pcb():
+    b=rect(DISPLAY_X,DISPLAY_Y,27.5,27.8,OLED_BASE,OLED_THICK,.72)
+    for i in (-1,1):
+        for j in (-1,1):b-=disc(*oledxy(i*11.72,j*11.88),OLED_BASE-.1,2.15,2.,36)
+    for i in range(4):b-=disc(*oledxy((i-1.5)*2.54,12),OLED_BASE-.1,1.,2.,32)
+    return b
+def oled_saddle():
+    # Removable, unglued anti-flex support. Print with the long edge down.
+    # Clear P2 solder tips by 0.58 and keep the crossbar below the flex.
+    z=CARD_Z+1.6
+    m=rect(*oledxy(0,-6.85),26.24,2.7,z,1.40)
+    for x in (-11.72,11.72):
+        m+=rect(*oledxy(x,-6.85),2.80,2.70,z,2.40)
+        m+=rect(*oledxy(x,-10.55),2.80,5.10,z+1.28,1.12)
+        # Sloped underside printed without support, in the lower mounting holes.
+        m+=M.batch_hull([rect(*oledxy(x,y),1.16,.02,h,.02) for y,h in
+            [(-11.13,15.18),(-12.58,15.18),(-12.58,16.08),(-12.03,16.08)]])
+    return m
+def oled_details():
+    # Representative 4-pin module, not a vendor component placement drawing.
+    z=OLED_BASE
+    def block(x,y,w,d,h):
+        return rect(*oledxy(x,y),w,d,z-h,h)
+    cap=[];res=[];ends=[];pads=[];marks=[]
+    for kind,x,y in [('C',x,4.25) for x in (-10,-7,-4,-1,2,5,8)]+[('R',x,.3) for x in (-10,-7,-4,2,5,8)]:
+        h=.92 if kind=='C' else .60
+        (cap if kind=='C' else res).append(block(x,y,.82,1.14,h))
+        for side_ in [-1,1]:
+            ends.append(block(x,y+side_*.71,.82,.30,h))
+            pads.append(block(x,y+side_*.81,1.04,.71,.06))
+        if kind=='R':marks.append(block(x,y,.4,.13,h+.01))
+    fpc=[block(0,-7.75,9.3,12.9,.16),rect(*oledxy(0,-14.12),9.3,.16,z-.16,2.11),
+         rect(*oledxy(0,-11.13),9.3,6.15,z+1.72,.23)]
+    lines=[block(-4.1+i*.42,-5,.12,6.6,.19) for i in range(20)]
+    bridges=[block(-4.1+i*.42,-1.57,.23,1.06,.26) for i in range(20)]
+    holes=[]
+    for x in (-11.72,11.72):
+        for y in (-11.88,11.88):
+            for zz in (z-.04,z+OLED_THICK):
+                holes.append(disc(*oledxy(x,y),zz,2.95,.04,40)-disc(*oledxy(x,y),zz-.01,2.15,.07,40))
+    for x in (-3.81,-1.27,1.27,3.81):
+        for zz in (z-.04,z+OLED_THICK):
+            holes.append(disc(*oledxy(x,12),zz,1.82,.04,32)-disc(*oledxy(x,12),zz-.01,1,.07,32))
+    rests=[oled_saddle()]
+    return [('Ceramic','be9559',cap),('Resistors','242632',res),('Ends','b9bdc3',ends),('Pads','b4a383',pads),
+            ('Mark','eeeee9',marks),('FPC','ae6018',fpc),('Flex tracks','efab32',lines),('Flex pads','d9b452',bridges),
+            ('Rings','d3b46d',holes),('Saddle','e0e5df',rests),('J2 housing','242832',[j2_body()])]
+def j2_pins():
+    return [rect(*oledxy(x,12),.64,.64,10.5,GLASS_TOP-1.45-10.5) for x in (-3.81,-1.27,1.27,3.81)]
+def oled_glass():return rect(DISPLAY_X,DISPLAY_Y,25.6,16,OLED_BASE+OLED_THICK,2,.32)
+def parts():
+    main=rect(PCB_X+PCB_L/2,0,PCB_L,PCB_W,PCB_Z,1.6)
+    # Nominal bores shown only for orientation, no mounting posts.
+    for s in (-1,1):
+        for dx in (1.88,PCB_L-1.88): main-=disc(PCB_X+dx,s*12.47,PCB_Z-.1,2,2,32)
+        for i in range(19): main-=disc(PCB_X+4.04+2.54*i,s*12.7,PCB_Z-.1,1,2,20)
+    return {
+        'pcb':main,
+        'module':rect(-5.9,0,31.4,18,PCB_Z+1.6,.9)+rect(-9.14,0,23.14,16.5,6.09,2.41),
+        'ufl':disc(4.8,-6.84,6.1,4,4.55),
+        'battery':rect(-24,0,4.4,9,5.2,5),
+        'en':rect(-35.15,7.4,3.8,3.8,5.2,2.2),
+        'boot':rect(-35.15,-7.4,3.8,3.8,5.2,2.2),
+        'rgb':rect(LED_X,LED_Y,2,2,5.2,.93),
+        'typec':receptacle(),
+        'usb_plug':plug_body(),
+        'sma':flange(), 'keyplate':saddle(),
+        'upper':upperpcb(), 'rails':headers(),
+        'oled':oled_pcb()+oled_glass(),
+        'display back':M.batch_boolean([m for _,_,ms in oled_details() for m in ms],__import__('manifold3d').OpType.Add),
+        'J2 pins':M.batch_boolean(j2_pins(),__import__('manifold3d').OpType.Add),
+        'reset':b3f(RX,RY), 'switch':b3f(BUTTON_X,0),
+    }
+def tilt(m):
+    return m.rotate((14,0,0)).translate((0,0,9.5))
+def stand():
+    # Slotted 14 degree display cradle. Two rails with a low front stop.
+    a=M()
+    for x in (-23,23):
+        deck=tilt(rect(x,0,5.8,40,-2.1,2.1))
+        foot=rect(x,0,5.8,41,0,2.6)
+        stop=tilt(rect(x,-21.65,5.8,2.5,-2.1,6.9))
+        rail=M.batch_hull([deck,foot])+stop
+        void=CS.hull_points(np.array([(-10,3.2),(16,3.2),(16,10),(-10,3.7)],dtype='d'))
+        rail-=void.extrude(8).rotate((90,0,90)).translate((x-4,0,0))
+        a+=rail
+    for y in (-17,17):
+        a+=rect(0,y,47,6,0,2.6,.8)
+    return a
+def coupon():
+    # Flat test plate, same bore diameters, USB clearance and OLED opening.
+    a=rect(0,0,80,24,0,3.2,4.0)
+    a-=rect(-22,0,VIEW_W,VIEW_D,-1,5,1.4)
+    a-=rect(1,0,USB_W,USB_H,-1,5,USB_R)
+    a-=disc(16,0,-1,SMA_D,5)
+    a-=disc(29,-3.8,-1,BUTTON_D,5)
+    a-=disc(29+RX-BUTTON_X,RY-3.8,-1,RESET_D,5)
+    return a
+def stl(filename,m,allow_multiple=False):
+    assert m.status()==Error.NoError and (allow_multiple or len(m.decompose())==1) and m.volume()>0
+    mesh=m.to_mesh()
+    coords=mesh.vert_properties[:,:3]
+    faces=mesh.tri_verts
+    tri=coords[faces]
+    ns=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+    lengths=np.linalg.norm(ns,axis=1)
+    assert (lengths>0).all()
+    # Verify closed two-manifold edges again after conversion to STL floats.
+    _,ids=np.unique(coords,axis=0,return_inverse=True)
+    ids=ids.ravel()[faces]
+    edges=np.sort(np.concatenate([ids[:,[0,1]],ids[:,[1,2]],ids[:,[2,0]]]),axis=1)
+    assert (np.unique(edges,axis=0,return_counts=True)[1]==2).all()
+    with (HERE/filename).open('wb') as f:
+        f.write(struct.pack('<80sI',b'AirBridge / mm',len(tri)))
+        for normal,pts in zip(ns/lengths[:,None],tri):
+            f.write(struct.pack('<12fH',*normal,*pts.ravel(),0))
+    print(filename, 'triangles',len(faces),'cm3',round(m.volume()/1000,2),'bounds',m.bounding_box())
+if __name__=='__main__':
+    lid,plate=top(),base()
+    check_end_fits(lid,plate)
+    assembly={'lid':lid,'base':plate,'cap':cap(),'reset cap':reset_cap(),**armor(),**parts()}
+    for index,(name,a) in enumerate(assembly.items()):
+        for other,b in list(assembly.items())[index+1:]:
+            overlap=(a^b).volume()
+            assert overlap<1e-5, (name,other,overlap)
+    # Check all 4 edges, the unglued board and J2/OLED stack independently.
+    main=assembly['pcb']
+    for v in [(1,0,0),(-1,0,0),(0,1,0),(0,-1,0)]:
+        assert (plate^main.translate(tuple(.175*i for i in v))).volume()<1e-6
+        assert (plate^main.translate(tuple(.19*i for i in v))).volume()>.01
+    for dz in (.14,.16):
+        overlap=(hold_downs()^assembly['upper'].translate((0,0,dz))).volume()
+        assert (overlap<1e-6)==(dz<STOP_Z)
+    for dx in (-.175,.175):
+        for dy in (-.175,.175):
+            for dz in (0,.145):
+                for part in ('typec','upper','oled','display back','pcb','rails','reset','switch'):
+                    obj=assembly[part].translate((dx,dy,dz))
+                    assert (obj^lid).volume()<1e-6 and (obj^plate).volume()<1e-6,(part,dx,dy,dz)
+    for x,y in pinxy():
+        solder=disc(x,y,12.8,1.9,.7)
+        assert (solder^assembly['display back']).volume()<1e-6
+    spacer=oled_saddle()
+    for label,col,meshes in oled_details():
+        if label!='Saddle':
+            for part in meshes:assert (part^spacer).volume()<1e-6,label
+    for dz in np.linspace(0,2,11):
+        assert (spacer.translate((0,0,-dz))^oled_pcb()).volume()<1e-6
+    assert (spacer.translate((0,0,.08))^oled_pcb()).volume()<1e-6
+    assert (spacer.translate((0,0,.16))^oled_pcb()).volume()>.01
+    stl('29-OLED-saddle.stl',spacer.translate((-DISPLAY_X,-DISPLAY_Y+5.50,-14.45)).rotate((-90,0,0)))
+    assert GLASS_TOP<=H-TOP+.60-.45
+    armor_names=set(armor())
+    for dz in np.linspace(0,14,29):
+        rod=diffuser().translate((0,0,dz))
+        for key,m in assembly.items():
+            if key not in armor_names:assert (rod^m).volume()<1e-6,('guide',key,dz)
+    rod=diffuser()
+    for m in armor().values():assert (rod^m).volume()<1e-6
+    assert (rod.translate((0,0,.21))^faceplate()).volume()>.001
+    assert (rod.translate((0,0,-.01))^lid).volume()>.001
+    for dx in (-.18,.18):
+        for dy in (-.18,.18):
+            for key in ('upper','pcb','typec','rgb','rails','en','boot'):
+                assert (rod^assembly[key].translate((dx,dy,.15))).volume()<1e-6,key
+    print('RGB guide insertion and retention, LED gap 1.07 mm, glass clearance',H-TOP+.6-GLASS_TOP)
+    stl('28-light-guide.stl',rod.translate((-LED_X,-LED_Y,-H+.2)).rotate((0,0,-LED_A)).rotate((180,0,0)))
+    print('XY stops +/-0.18, Z stops 0.15, OLED solder envelopes and corners passed')
+    # Install the joined boards vertically before seating the flange and lid.
+    for dz in np.linspace(.1,12,26):
+        for part in ('pcb','typec','upper','rails','oled','display back','J2 pins'):
+            assert (plate^assembly[part].translate((0,0,dz))).volume()<1e-5,(part,dz)
+    print('Board insertion sweep OK')
+    # Sweep each plunger through the nominal .20 free play and .25 switch travel,
+    # including lateral play in the retaining bores. Also check the solder side.
+    mask=faceplate()
+    for part,x,y,play in [(cap(),BUTTON_X,0,.198),(reset_cap(),RX,RY,.198),(cap(radial=.30),BUTTON_X,0,.298),(reset_cap(radial=.30),RX,RY,.298)]:
+        for dx,dy in [(0,0),(play,0),(-play,0),(0,play),(0,-play)]:
+            for travel in [0,.2,.45,.55]:
+                shifted=part.translate((dx,dy,-travel))
+                assert (shifted^lid).volume()<1e-6
+                assert (shifted^mask).volume()<1e-6
+    assert np.hypot(BUTTON_X-RX,RY)>5.7+3.35+.30+.30
+    for x,y in switch_pins():
+        fillet=disc(x,y,8.90,2.4,2.30)
+        for key in ('base','pcb','module','rails'):
+            assert (assembly[key]^fillet).volume()<1e-6,(key,x,y)
+        assert (fillet^cable()).volume()<1e-6
+    print('B3F-1000 x2: 8 solder fillets, 0.55 mm stroke and lateral play OK',RX,RY)
+    # Light path through both plates. The other four decorative grooves stay blind.
+    beam=led_slot(1.30,6.1,6.14,18.)
+    for name,m in assembly.items():
+        assert (beam^m).volume()<1e-6,('RGB',name)
+    for i in (-1,1,2,3):
+        assert (mask^disc(LED_X+i*2.85,0,H-.1,1.,1)).volume()>.5
+    for dy in (-7.4,7.4):
+        assert (lid^disc(-35.15,dy,6,3.15,20)).volume()<1e-5
+    # Verify both 45-degree bevel edges against neighbouring square slots.
+    for i in (-1,0,1,2,3):
+        for h in (1.25,1.5,1.7,1.79):
+            w=.675+(max(0.,h-1.4) if i==0 else 0.)
+            for s in (-1,1):
+                for delta in (-.012,.012):
+                    pin=rect((w+delta)*s,0,.008,1.,H+h,.002).rotate((0,0,LED_A)).translate((LED_X+i*2.85,0,0))
+                    assert ((pin^mask).volume()>1e-6)==(delta>0),(i,h,s,delta)
+    print('5 slit profiles checked: C0.40 x 45 degrees on slit 2 only')
+    print('RGB slot aligned, four blind grooves, both service holes clear')
+    wire=cable()
+    for dz in np.linspace(0,15,15):
+        assert (saddle().translate((-2,0,-dz))^(wire+flange()+lid)).volume()<1e-5
+    for dz in np.linspace(0,13,11):
+        for part in ('upper','rails','oled','pcb','reset'):
+            assert (assembly[part]^lid.translate((0,0,dz))).volume()<1e-5,part
+        assert (assembly['typec']^lid.translate((0,0,dz))).volume()<1e-5
+    print('Coax to tip (mm)',np.linalg.norm(np.diff(route(),axis=0),axis=1).sum()+F_FACE+8-route()[-1][0])
+    for name,part in assembly.items():
+        if name!='ufl':
+            assert (part^wire).volume()<1e-5, name
+    stl('18-gap-6mm.stl',rect(0,0,14,2,0,6))
+    stl('04-SMA-key.stl',saddle().translate((-F_KEY,0,-SMA_Z)).rotate((0,-90,0)))
+    # Full right end only, includes both snap pairs at x=28.
+    slice_end=rect(36,0,28,50,-1,30)
+    stl('19-SMA-test-lid.stl',(lid^slice_end).rotate((180,0,0)).translate((-35,0,H)))
+    stl('20-SMA-test-base.stl',(plate^slice_end).translate((-35,0,0)))
+    fixed=flange()+saddle()+wire
+    # The prewired SMA with the keeper already fitted stays in the base.
+    # Check the entire swept threaded section plus the flange, retainer
+    # and coiled lead as the upper shell comes straight down.
+    entry=side(F_FACE,SMA_Z,6.50,8)+rect(F_FACE+4,0,8,6.50,-1,SMA_Z+1)
+    assert (entry^lid).volume()<1e-5
+    assert (side(F_FACE,SMA_Z,6.50,8)^plate).volume()<1e-5
+    assert (sma_tongue()^lid).volume()<1e-5
+    for dz in np.linspace(0,22,45):
+        lifted=lid.translate((0,0,dz))
+        assert (fixed^lifted).volume()<1e-5, ('SMA insertion',dz)
+        assert (sma_tongue()^lifted).volume()<1e-5, ('SMA split',dz)
+    print('SMA split (mm): slot', SMA_SLOT, 'tongue', SMA_TONGUE,
+          'side gap', SMA_SIDE_GAP, 'vertical gap', SMA_SEAM)
+    for dx in np.linspace(0,5,11):
+        assert (flange().translate((-dx,0,0))^lid).volume()<1e-5
+        assert (saddle().translate((-dx,0,0))^(lid+flange())).volume()<1e-5
+        assert (plate.translate((0,0,-dx*3))^fixed).volume()<1e-5
+
+    usb_end=rect(-36,0,26,50,-1,30)
+    stl('21-USB-test-lid.stl',(lid^usb_end).rotate((180,0,0)).translate((35,0,H)))
+    stl('22-USB-test-base.stl',(plate^usb_end).translate((35,0,0)))
+    stl('01-shell.stl',lid.rotate((180,0,0)).translate((0,0,H)))
+    stl('02-base.stl',plate)
+    stl('03-unified-plate.stl',faceplate().translate((0,0,-H)))
+    stl('00-fit-check.stl',coupon())
+    for no,fn in [(26,cap),(27,reset_cap)]:
+        item=fn(radial=.30)
+        stl(f'{no}-radial-0.3.stl',item.translate((0,0,-item.bounding_box()[2])))
+    for no,gap in [(23,.2),(24,.4),(25,0.)]:
+        item=reset_cap(gap)
+        stl(f'{no}-reset-gap-{gap:.1f}.stl',item.translate((-RX,-RY,-item.bounding_box()[2])))
+    for n,c in enumerate((.2,.4,0.)):
+        b=cap(c)
+        stl(str(12+n)+'-button-gap-'+str(round(c,1))+'.stl',b.translate((0,0,-b.bounding_box()[2])))
+    cut=rect(28,17,12,9,-1,31)
+    stl('15-test-socket.stl',(lid^cut).rotate((180,0,0)).translate((-28,17,H)))
+    stl('16-test-clip.stl',(plate^cut).translate((-28,-17,0)))
+    cradle=stand()
+    for n,m in assembly.items():
+        assert (tilt(m)^cradle).volume()<1e-5, n
+    stl('17-desk-stand.stl',cradle)
