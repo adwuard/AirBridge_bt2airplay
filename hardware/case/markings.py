@@ -1,5 +1,6 @@
 """Optional AB-04 transfers. Use the same mm artwork in the proof and print sheet."""
-from model import CS, HERE, top
+from ab04_paths import PARTS
+from model import CS, top
 from electronics import glyphs
 
 RED, GREY = 'c72c36', '394657'
@@ -86,4 +87,4 @@ def sheet():
 
 
 if __name__=='__main__':
-    (HERE.parent/'AB04-markings.svg').write_text(sheet(),encoding='utf-8')
+    (PARTS/'options/AB04-markings.svg').write_text(sheet(),encoding='utf-8')

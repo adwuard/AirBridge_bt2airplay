@@ -9,12 +9,14 @@ import sys
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent/'case'))
 sys.path.insert(0, str(HERE.parent/'bambu'))
-from build import CASE, JOBS, LABEL, NAMES, COLORS, GUIDE_COLOR, project_colors, stl, triangles
+from ab04_paths import ASSEMBLY, MODELS, PARTS
+from build import JOBS, LABEL, NAMES, COLORS, GUIDE_COLOR, project_colors, stl, triangles
 
 
 def assembly(sma=False):
-    blob = (CASE / 'AB04.glb').read_bytes()
+    blob = (MODELS / 'AB04.glb').read_bytes()
     magic, version, total, count, kind = struct.unpack_from('<4sIIII', blob)
     assert magic == b'glTF' and version == 2 and total == len(blob)
     scene = json.loads(blob[20:20+count])
@@ -62,7 +64,6 @@ def assembly(sma=False):
 
 def usb_trial():
     """Mate the actual left-end coupons to a cropped devkit and example plug."""
-    sys.path.insert(0, str(CASE))
     from electronics import devkit
     from model import USB_Z, USB_FACE, H, rect, usb, side, plug_body
     for num, key, color in [(21, '01', 'f2f2ea'), (22, '02', '2265cf')]:
@@ -120,7 +121,7 @@ def plate_data():
                 groups.append([f'{num:02}', LABEL[num], src.name])
                 regions = [(src, GUIDE_COLOR if num == 28 and 'AMS' not in name else project_colors(name)[extruder-1])]
                 if num == 3 and 'AMS' in name:
-                    regions = [(CASE/'plate-regions'/(n+'.stl'), c) for n,c in zip(NAMES, COLORS)]
+                    regions = [(PARTS/'plate-regions'/(n+'.stl'), c) for n,c in zip(NAMES, COLORS)]
                 for path, c in regions:
                     v, ix = np.unique(triangles(path), axis=0, return_inverse=True)
                     parts.append((str(i), c[1:], v + delta, ix))
@@ -145,7 +146,7 @@ def render(template, target, data):
 if __name__ == '__main__':
     from clearance import assess, save_csv
     data = encode(assembly())
-    blob = (CASE / 'AB04.glb').read_bytes()
+    blob = (MODELS / 'AB04.glb').read_bytes()
     json_length = struct.unpack_from('<I', blob, 12)[0]
     data['names'] = [n['name'] for n in json.loads(blob[20:20+json_length])['nodes']]
     assert len(data['names']) == len(data['meshes'])
@@ -154,8 +155,8 @@ if __name__ == '__main__':
     v, ix = np.unique(triangles(stl(1, 'AB04-P2S-AMS')), axis=0, return_inverse=True)
     data['classic'] = encode([('01', '252d3a', v * [1, -1, -1] + [0, 0, 20.4], ix)])
     data['checks'] = assess()
-    save_csv(data['checks'], HERE.parent / 'AB04-gaps.csv')
+    save_csv(data['checks'], HERE / 'AB04-gaps.csv')
     data['sma'] = encode(assembly(sma=True))
     data['usb'] = encode(usb_trial())
     data['beds'] = plate_data()
-    render('viewer.html.in', HERE.parent / 'AB04-3D.html', data)
+    render('viewer.html.in', ASSEMBLY / 'AB04-3D.html', data)

@@ -65,4 +65,4 @@ These waveforms show the **source recording**. The listening test confirmed chan
 2. If the prompts play cleanly, start phone playback. Confirm that the phone routes media to AirBridge. On Standalone, compare Bluetooth queue underruns with final send failures and retransmission requests.
 3. Test one speaker near the access point, then add the second. Two streams roughly double Wi-Fi audio traffic. For a useful comparison, change one variable at a time and record signal strength and playback duration.
 
-See the [loopback tests](../test_direct.py) for channel routing, matching timestamps and per-speaker retransmissions. The [Standalone troubleshooting guide](../standalone/README.md#有声音但断续或有杂音) describes the counters on the local web page.
+See the [loopback tests](../standalone/tests/test_direct.py) for channel routing, matching timestamps and per-speaker retransmissions. The [Standalone troubleshooting guide](../standalone/README.md#有声音但断续或有杂音) describes the counters on the local web page.

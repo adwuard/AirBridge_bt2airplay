@@ -13,8 +13,8 @@ E.SubElement(doc,'metadata',name='Title').text='AirBridge AB-04 - one-piece face
 res=E.SubElement(doc,'resources')
 mats=E.SubElement(res,'basematerials',id='1')
 for name,hexcode in colors:E.SubElement(mats,'base',name=name,displaycolor=hexcode)
-out=HERE/'plate-regions'
-out.mkdir(exist_ok=True)
+out=PARTS/'plate-regions'
+out.mkdir(exist_ok=True, parents=True)
 for i,((n,col),model) in enumerate(zip(colors,models)):
     mm=model.to_mesh()
     assert model.status()==Error.NoError
@@ -30,7 +30,7 @@ obj=E.SubElement(res,'object',id='6',type='model',name='AB-04 Faceplate')
 parts=E.SubElement(obj,'components')
 for i in range(2,6):E.SubElement(parts,'component',objectid=str(i))
 E.SubElement(E.SubElement(doc,'build'),'item',objectid='6',transform='1 0 0 0 1 0 0 0 1 50 25 0')
-with ZipFile(HERE/'03-faceplate-4C.3mf','w',ZIP_DEFLATED) as pkg:
+with ZipFile(PARTS/'03-faceplate-4C.3mf','w',ZIP_DEFLATED) as pkg:
     pkg.writestr('[Content_Types].xml','''<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -41,7 +41,7 @@ with ZipFile(HERE/'03-faceplate-4C.3mf','w',ZIP_DEFLATED) as pkg:
 <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
 </Relationships>''')
     pkg.writestr('3D/3dmodel.model',E.tostring(doc,encoding='utf-8',xml_declaration=True))
-with ZipFile(HERE/'03-faceplate-4C.3mf') as pkg:
+with ZipFile(PARTS/'03-faceplate-4C.3mf') as pkg:
     assert pkg.testzip() is None
     scene=E.fromstring(pkg.read('3D/3dmodel.model'))
     assert len(scene.findall('.//{*}item'))==1 and len(scene.findall('.//{*}component'))==4

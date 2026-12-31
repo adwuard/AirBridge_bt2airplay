@@ -33,4 +33,3 @@ with ZipFile(root / "AirBridge-Source.zip", "w", ZIP_DEFLATED) as z:
         sources.extend(str(p.relative_to(root)) for p in sorted((root/folder).glob("*")) if p.is_file())
     for name in sources:
         z.write(root / name, "standalone/" + name)
-    z.write(root.parent / "test_direct.py", "test_direct.py")

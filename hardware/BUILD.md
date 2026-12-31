@@ -1,78 +1,63 @@
-# AB-04 硬件重建与检查
+# Rebuild the AB-04 hardware
 
-仓库已包含 3MF、STL、Gerber、GLB 和离线网页。使用现有文件可以直接从[装配手册](README.md)开始。以下命令供修改设计时使用，工作目录均为仓库根目录。
+[Ready-to-use files](../production/README.md) · [Wiring and assembly](../docs/hardware.md) · [中文装配手册](README.md)
 
-## 环境
+## Package the current design
 
-本版用 Python 3.13 验证。下列命令适用于 macOS 或 Linux，建议在单独的工作分支上重建。
+Run these commands from the repository root with Python 3.10 or newer. The packaging tool uses only the standard library.
+
+```sh
+python3 tools/production.py
+python3 tools/production.py --check
+```
+
+The result is `outputs/AB04-production.zip`. It contains 16 files from [production/](../production/) and a SHA-256 manifest. The script checks local links, nested archives and file contents. With unchanged inputs it writes the same bytes on every run. The ZIP stays out of Git.
+
+Only [HMI-04-JLC-Gerber.zip](../production/pcb/HMI-04-JLC-Gerber.zip) goes to the PCB manufacturer. The outer ZIP also contains assembly instructions, a BOM and unsliced print projects.
+
+## Verify a rebuild
+
+The design was checked with Python 3.13. Set up a separate environment on macOS or Linux. Leave Python assertions enabled.
 
 ```sh
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r hardware/requirements.txt
+python tools/rebuild.py
 ```
 
-## 检查现有文件
+This creates a temporary copy, rebuilds the parts, diagrams, reference board and interactive viewer, then compares 39 outputs with the checkout. The comparison includes the contents of the faceplate 3MF, ignoring ZIP timestamps. It checks the Gerber against the pad layout, reads the LCEDA project and saved DRC results, verifies the back QR code and checks all 14 print plates against the regenerated geometry. It does not require a printer or Bambu Studio.
+
+Mesh ordering and compression can vary by toolchain. The reference run used Python 3.13.17, NumPy 2.6.0rc1, manifold3d 4.0.0, gerbonara 1.6.3, kiutils 1.4.8, segno 1.6.6, Shapely 2.2.0, Pillow 13.0.0 and zxing-cpp 3.2.2. Review differences before replacing a fabrication file.
+
+## Edit the design
+
+| Change | Source | Result |
+|---|---|---|
+| Enclosure, OLED saddle and jig | [model.py](case/model.py), [jig.py](case/jig.py), [colors.py](case/colors.py) | [Parts](parts/), [fit checks](parts/fit/), [jig](parts/jig/), [alternatives](parts/options/) and [faceplate regions](parts/plate-regions/) |
+| Print plates | [build.py](bambu/build.py), [solder.py](bambu/solder.py) | [Main projects](../production/print/) and [optional projects](bambu/options/) |
+| Interface board | [LCEDA project](pcb/LCEDA/AirBridge-AB04.epro2), [routing reference](pcb/board.py), [outline](pcb/hmi_shape.py) | [Gerber](../production/pcb/), [reference KiCad PCB](pcb/HMI-04.kicad_pcb) and [pad table](pcb/wiring.csv) |
+| 3D viewer and clearances | [export.py](case/export.py), [templates](preview/), [pack.py](preview/pack.py) | [Offline viewer](../production/assembly/AB04-3D.html) and [clearance table](preview/AB04-gaps.csv) |
+
+**Write changed geometry deliberately.** Save your edits first. `python tools/rebuild.py --write` replaces the generated part files, reference KiCad board, pad table, templates for printing, clearance data and viewer. Intermediate GLB files go under `.work/ab04/models/`. It preserves the native EDA projects, manufacturing Gerber, Bambu projects, BOM, screenshots and assembly instructions.
+
+For a mechanical change, use the following sequence to refresh the plates and the viewer. The first command writes the geometry. The next two require Bambu Studio on macOS. Set `BAMBU_CONTENTS` if its application bundle is in a custom location. Trial slicing and G-code stay in `.work/ab04/`.
 
 ```sh
-python hardware/pcb/check.py
-python hardware/pcb/check_jlc.py
-python hardware/bambu/build.py --verify-only
-python hardware/bambu/solder.py --verify-only
-```
-
-- `check.py` 回读 KiCad、Gerber 和钻孔，比较结构模型的 38 个排针孔、4 个 OLED 孔和 8 个按键孔。它也会核对两份 Gerber 压缩包是否一致。
-- `check_jlc.py` 将单文件工程与已保存的原理图、PCB 检查记录逐脚比对，读取两层覆铜和接地过孔，并重绘 [正反面图](pcb/LCEDA/proof.png) 以核验二维码。改板后要先在嘉立创 EDA 中重跑 DRC、更新检查记录和导出文件。
-- 两条 `--verify-only` 命令按 STL 检查已打包的模型、位置、耗材和盘名。它们无需安装 Bambu Studio，也不生成 G-code。请勿用 Python 优化模式运行，检查脚本使用了 `assert`。
-
-## 重建外壳和离线预览
-
-```sh
-python hardware/case/model.py
-python hardware/case/jig.py
-python hardware/case/colors.py
-python hardware/case/detail.py
-python hardware/case/export.py
-python hardware/case/markings.py
-python hardware/case/eva_template.py
-```
-
-`model.py` 输出白壳和单色版的 [机甲上壳](case/01-shell.stl)，另为黑壳 AMS 输出 [经典上壳](case/classic/01-shell.stl)。脚本会检查两侧贯通风口、槽底与卡扣内槽及 USB-C 开口的距离。两版共用底盖、面板和内部器件。白壳另查玻璃至屏框间隙、AA 正投影和偏离法线 45° 以内的视线。像素节距和开口尺寸集中在 model.py 中。
-
-以上步骤依次生成外壳与试装件、焊接工装、面板分色、法兰纸样、GLB、[可选水贴](AB04-markings.svg)和 [EVA 定位纸样](EVA-fit.svg)。建模以毫米为单位，GLB 使用米。模型从 [screen.raw](case/screen.raw) 读取 OLED 示例画面。
-
-若改了零件或摆盘，先按[分盘说明](bambu/README.md)用 macOS 版 Bambu Studio 重建三个外壳工程、[29 号单件工程](bambu/AB04-OLED-29.3mf)和焊接工装。试切结果写入 `.work/ab04/`，单色、AMS 及 29 号补打盘的时间和用料写入 [estimates.json](bambu/estimates.json)。最后生成预览。
-
-```sh
+python tools/rebuild.py --write
+python hardware/bambu/build.py --slice
+python hardware/bambu/solder.py
 python hardware/preview/pack.py
+python tools/rebuild.py
+python tools/production.py
 ```
 
-该命令读取 GLB、STL 和分盘数据，计算板组偏移下的间隙，更新 [AB04-3D.html](AB04-3D.html) 与 [AB04-gaps.csv](AB04-gaps.csv)。网页生成后可在本地打开。修改交互界面请编辑 [preview/](preview/) 中的模板、样式和脚本。
+For a PCB change, keep the [editable project](pcb/LCEDA/README.md) and mechanical references aligned. Run `python hardware/pcb/jlc_project.py .work/new-pcb` to create a fresh directory project if needed. Refill copper, check nets, run DRC and export the manufacturing ZIP in LCEDA. Update the project copies, [checks.json](pcb/LCEDA/checks.json) and single Gerber together. `python hardware/pcb/board_mesh.py` generates the PCB model locally. `python hardware/pcb/check_jlc.py` renders PCB proofs under `.work/ab04/`.
 
-如需重新渲染整机，另装 Mitsuba 3。示例参数依次为视角、宽度、每像素采样数和配色编号，默认配色 1 为象牙白，0 为石墨黑。下方命令将覆盖 `hardware/front-1.png`。
+Update the BOM, print estimates and assembly illustrations when their inputs change. Use the offline viewer to export the section drawing. To render a new product image, install Mitsuba 3 and run `python hardware/case/render.py front 1560 96 1`. The last argument selects ivory (1) or graphite (0). Product views go to [docs/images/hardware/](../docs/images/hardware/), jig views to [production/assembly/](../production/assembly/).
 
-```sh
-python -m pip install 'mitsuba>=3.10,<4'
-python hardware/case/render.py front 1560 96 1
-python hardware/case/render.py grille 1550 78 1
-python hardware/case/render.py rear 1480 72 1
-python hardware/case/render.py marked 1550 78 1
-python hardware/case/render.py window 1050 55 1
-python hardware/case/render.py window-aa 1050 55 1
-python hardware/case/render.py window-45 1050 55 1
-python hardware/case/render.py support 1310 62 1
-python hardware/case/render.py tie 1170 60 1
-python hardware/case/render.py eva 1350 64 1
-```
+## 中文速查
 
-## 修改上板
-
-在[嘉立创 EDA 工程](pcb/LCEDA/README.md)修改时，请保持板框、网络、孔位与 [board.py](pcb/board.py)、[hmi_shape.py](pcb/hmi_shape.py) 一致，丝印和二维码数据位于 [legend.py](pcb/legend.py)。需要从参数重新导出参考板、焊盘表、纸样或生成新的嘉立创目录工程时，运行以下命令。
-
-```sh
-python hardware/pcb/board.py
-python hardware/pcb/template.py
-python hardware/pcb/jlc_project.py .work/new-pcb
-```
-
-最后一条将工程写入 `.work/new-pcb/AirBridge-AB04/`，若已有同名工程会停止。打开新工程重新覆铜、检查网络并运行 DRC。确认无误后，再更新 [目录工程](pcb/LCEDA/AirBridge-AB04/)、[单文件工程](pcb/LCEDA/AirBridge-AB04.epro2)、[检查记录](pcb/LCEDA/checks.json) 和 [嘉立创生产包](pcb/LCEDA/HMI-04-JLC-Gerber.zip)。同步更新 [Gerber 副本](pcb/HMI-04-Gerber.zip) 和 [分层文件](pcb/gerbers/)，重跑检查后用 `python hardware/pcb/board_mesh.py` 更新裸板 GLB。
+- **拿现成资料打样**　运行 `python3 tools/production.py`，解压 `outputs/AB04-production.zip`。板厂只需里面的 Gerber 压缩包。
+- **核对复刻结果**　按上方步骤安装依赖后运行 `python tools/rebuild.py`。工具在临时目录重建并对比 39 个文件，不会覆盖工作区。四个机身工程与焊接工装共 14 盘。
+- **改设计**　`--write` 会覆盖生成的零件、参考板、纸样、间隙表和离线预览。打印工程还需用 Bambu Studio 重新生成。嘉立创工程须重新覆铜、跑 DRC、导出 Gerber。BOM 和装配说明需人工核对。完成后重新验证并打包。

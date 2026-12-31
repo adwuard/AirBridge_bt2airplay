@@ -1,5 +1,6 @@
 """Print at 100% on A4. The board is flipped about X, leaving USB on the left."""
-from model import (HERE, PCB_X, DISPLAY_X, DISPLAY_Y, EVA_X, EVA_Y, EVA_SIDE,
+from ab04_paths import ASSEMBLY
+from model import (PCB_X, DISPLAY_X, DISPLAY_Y, EVA_X, EVA_Y, EVA_SIDE,
                    EVA_FREE, EVA_GAP, EVA_SQUEEZE, IPEX_X, IPEX_D, outline_points,
                    pinxy, switch_pins)
 
@@ -63,4 +64,4 @@ text{{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif;font-size:3.8px;fi
 
 
 if __name__ == '__main__':
-    (HERE.parent / 'EVA-fit.svg').write_text(sheet(), encoding='utf-8')
+    (ASSEMBLY / 'EVA-fit.svg').write_text(sheet(), encoding='utf-8')

@@ -1,5 +1,6 @@
 """AirBridge • AB-04. All dimensions mm. X goes from USB-C to SMA."""
 from pathlib import Path
+from ab04_paths import PARTS, part_dir
 import struct
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'pcb'))
@@ -851,7 +852,11 @@ def stl(filename,m,allow_multiple=False):
     ids=ids.ravel()[faces]
     edges=np.sort(np.concatenate([ids[:,[0,1]],ids[:,[1,2]],ids[:,[2,0]]]),axis=1)
     assert (np.unique(edges,axis=0,return_counts=True)[1]==2).all()
-    with (HERE/filename).open('wb') as f:
+    dest = Path(filename)
+    if not dest.is_absolute():
+        dest = part_dir(int(dest.name[:2])) / dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("wb") as f:
         f.write(struct.pack('<80sI',b'AirBridge / mm',len(tri)))
         for normal,pts in zip(ns/lengths[:,None],tri):
             f.write(struct.pack('<12fH',*normal,*pts.ravel(),0))
@@ -1005,8 +1010,7 @@ if __name__=='__main__':
     stl('21-USB-test-lid.stl',(lid^usb_end).rotate((180,0,0)).translate((35,0,H)))
     stl('22-USB-test-base.stl',(plate^usb_end).translate((35,0,0)))
     stl('01-shell.stl',lid.rotate((180,0,0)).translate((0,0,H)))
-    (HERE/'classic').mkdir(exist_ok=True)
-    stl('classic/01-shell.stl',top(classic=True).rotate((180,0,0)).translate((0,0,H)))
+    stl(PARTS / "options/classic/01-shell.stl",top(classic=True).rotate((180,0,0)).translate((0,0,H)))
     stl('02-base.stl',plate)
     stl('03-unified-plate.stl',faceplate().translate((0,0,-H)))
     stl('00-fit-check.stl',coupon())

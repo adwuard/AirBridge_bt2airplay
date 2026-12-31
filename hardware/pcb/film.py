@@ -12,7 +12,6 @@ import numpy as np
 import zxingcpp
 import board as b
 from legend import URL
-P=b.out/'LCEDA'
 def path(o):
     if isinstance(o,Arc):
         return [(o.x1,o.y1)]+[(l.x2,l.y2) for l in o.approximate(max_error=.0007)]
@@ -26,6 +25,7 @@ def primitive(o):
     return LineString(path(o)).buffer(o.aperture.diameter/2,quad_segs=18)
 def read(zpath):
     with ZipFile(zpath) as z:
+        assert z.testzip() is None, 'Corrupt Gerber archive'
         def raw(ext):
             name,=[n for n in z.namelist() if n.endswith(ext)]
             return z.read(name).decode()
@@ -121,8 +121,9 @@ def present(img,s):
     res.paste('#101f37',(marg,marg+int(s*.26),marg+img.width,marg+int(s*.26)+img.height),a)
     res.paste(img,(marg,marg),a)
     return res
-def proof(zpath,dest,s=64):
+def proof(zpath=b.gerber,dest=b.work,s=64):
     outline,plots=read(zpath)
+    dest.mkdir(parents=True,exist_ok=True)
     pair=[]
     for k in ['T','B']:
         render_img=render(outline,plots,k,s)
@@ -133,8 +134,8 @@ def proof(zpath,dest,s=64):
     both=Image.new('RGB',(1140,1136),'white')
     both.paste(pair[0]);both.paste(pair[1],(0,568));both.save(dest/'proof.png')
     decoded=zxingcpp.read_barcode(pair[1])
-    print('QR',decoded.text if decoded else None)
     assert decoded and decoded.text==URL
+    print('Back silkscreen QR matches legend.py')
     verify(outline,plots)
 if __name__=='__main__':
-    proof(Path(sys.argv[1]) if len(sys.argv)>1 else P/'HMI-04-JLC-Gerber.zip',Path(sys.argv[2]) if len(sys.argv)>2 else P)
+    proof(Path(sys.argv[1]) if len(sys.argv)>1 else b.gerber,Path(sys.argv[2]) if len(sys.argv)>2 else b.work)

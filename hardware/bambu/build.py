@@ -1,5 +1,6 @@
 """Build unsliced AB-04 projects using the installed Bambu Studio presets and CLI."""
 import argparse
+import sys
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,8 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-CASE = HERE.parent / 'case'
+sys.path.insert(0, str(HERE.parent / "case"))
+from ab04_paths import PARTS, part_dir, print_project
 TMP = HERE.parents[1] / '.work' / 'ab04'
 APP = Path(os.getenv('BAMBU_CONTENTS', '/Applications/BambuStudio.app/Contents'))
 CLI = APP / 'MacOS/BambuStudio'
@@ -74,7 +76,7 @@ def settings(project_name):
         inputs.append(str(file))
     out = studio(f'presets{len(colors)}', '--load-settings', ';'.join(inputs[:2]),
                  '--load-filaments', ';'.join(inputs[2:]), '--export-3mf',
-                 'seed.3mf', CASE / '01-shell.stl')
+                 'seed.3mf', PARTS / '01-shell.stl')
     with ZipFile(out / 'seed.3mf') as z:
         config = json.loads(z.read('Metadata/project_settings.config'))
     return config
@@ -113,8 +115,9 @@ MAT = '1 0 0 0 1 0 0 0 1 '
 
 def stl(part, project=None):
     if part == 1 and project == 'AB04-P2S-AMS':
-        return CASE / 'classic' / '01-shell.stl'
-    return next(CASE.glob(f'{part:02}-*.stl'))
+        return PARTS / 'options/classic' / '01-shell.stl'
+    path, = part_dir(part).glob(f"{part:02}-*.stl")
+    return path
 
 
 def triangles(path):
@@ -185,7 +188,7 @@ def project(name, plates, config):
             loc = offset + origin(j, len(plates))
             regions = [full]
             if num == 3 and 'AMS' in name:
-                regions = [CASE / 'plate-regions' / (color+'.stl') for color in NAMES]
+                regions = [PARTS / 'plate-regions' / (color+'.stl') for color in NAMES]
             oid = idx + len(regions) + 1
             meta = ET.SubElement(objects, 'object', id=str(oid))
             metadata(meta, name=f'{num:02} {LABEL[num]}', extruder=filament)
@@ -209,7 +212,7 @@ def project(name, plates, config):
             idx = oid
     objects.extend(beds)
     src = TMP / (name + '.3mf')
-    with ZipFile(src, 'w', ZIP_DEFLATED) as z, ZipFile(CASE / '03-faceplate-4C.3mf') as base:
+    with ZipFile(src, 'w', ZIP_DEFLATED) as z, ZipFile(PARTS / '03-faceplate-4C.3mf') as base:
         for path in ['[Content_Types].xml', '_rels/.rels']:
             z.writestr(path, base.read(path))
         z.writestr('3D/3dmodel.model', ET.tostring(model, encoding='utf-8', xml_declaration=True))
@@ -231,7 +234,8 @@ def field(node, key):
 
 def finish(raw, plates):
     # This version of Studio's CLI drops plate titles during export.
-    dest = HERE / raw.name
+    dest = print_project(raw.stem)
+    dest.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(raw) as data, ZipFile(dest, 'w', ZIP_DEFLATED) as out:
         for path in data.namelist():
             body = data.read(path)
@@ -289,7 +293,7 @@ def verify(dest, plates):
                 shift[2] = 0
                 sources = [source_stl]
                 if num == 3 and 'AMS' in dest.stem:
-                    sources = [CASE / 'plate-regions' / (color+'.stl') for color in NAMES]
+                    sources = [PARTS / 'plate-regions' / (color+'.stl') for color in NAMES]
                     assert [field(p, 'extruder') for p in obj.findall('part')] == ['1','2','3','4']
                 for part, source in zip(parts, sources, strict=True):
                     path = next(v for k,v in part.attrib.items() if k.endswith('}path'))
@@ -318,7 +322,7 @@ if __name__ == '__main__':
     for name, plates in JOBS.items():
         if not args.verify_only:
             finish(project(name, plates, settings(name)), plates)
-        dest = HERE / (name + '.3mf')
+        dest = print_project(name)
         verify(dest, plates)
         if args.slice:
             out = studio(name + '-slice', '--slice', '0', '--export-3mf', 'check.3mf', dest)

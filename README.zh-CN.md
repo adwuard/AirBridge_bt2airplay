@@ -4,9 +4,9 @@
 
 **让手机通过蓝牙，把声音送到一只或两只 HomePod。** 手机把 AirBridge 当作蓝牙音箱。板上的 ESP32 接收 A2DP 音频，再通过家庭 Wi-Fi 发给支持经典 AirPlay 的音箱。播放时无需电脑，音频留在局域网内。
 
-[先试面板](#airbridge-audio-面板) · [使用指南](tuya/GUIDE.md) · [固件与配网](#选择固件) · [硬件与装配](#制作-ab-04) · [实测记录](docs/audio.md)
+[先试面板](#airbridge-audio-面板) · [使用指南](tuya/GUIDE.md) · [固件与配网](#选择固件) · [打样资料](production/) · [硬件与装配](#制作-ab-04) · [实测记录](docs/audio.md)
 
-![AB-04 外观渲染，左侧为 USB-C，正面有 OLED 和配对按键，右侧接外置天线](hardware/front-1.png)
+![AB-04 外观渲染，左侧为 USB-C，正面有 OLED 和配对按键，右侧接外置天线](docs/images/hardware/front-1.png)
 
 ## 选择固件
 
@@ -55,21 +55,23 @@
 
 ## 制作 AB-04
 
+**[打样资料](production/)集中存放 BOM、板厂 Gerber、三套打印工程和离线装配图。** 运行 `python3 tools/production.py` 生成带校验清单的 `outputs/AB04-production.zip`。只给板厂发里面的 [Gerber 包](production/pcb/HMI-04-JLC-Gerber.zip)。
+
 | 机身分层 | HMI-04D 显示与按键板 |
 |:---:|:---:|
-| ![上壳、OLED、上板、开发板与底盖的分层效果](hardware/open-1.png) | ![HMI-04D 正反面、屏幕及按键孔位](hardware/pcb/LCEDA/proof.png) |
-| [外壳与首件试装](hardware/AB04.md) · [离线 3D 拆解](hardware/AB04-3D.html) | [PCB 与接线](hardware/pcb/LCEDA/README.md) · [焊接工装](hardware/AB04-Solder.html) |
+| ![上壳、OLED、上板、开发板与底盖的分层效果](docs/images/hardware/open-1.png) | ![HMI-04D 正反面、屏幕及按键孔位](hardware/pcb/LCEDA/proof.png) |
+| [外壳与首件试装](hardware/README.md) · [离线 3D 拆解](production/assembly/AB04-3D.html) | [PCB 与接线](hardware/pcb/LCEDA/README.md) · [焊接工装](production/assembly/AB04-Solder.html) |
 
-建议先用裸板跑通音频，再按 [BOM](hardware/BOM.xlsx) 备料，打印 [00 试片](hardware/case/00-fit-check.stl) 核对屏窗和 USB-C 开孔。焊接两排 19 针时，保持上下两块 PCB 的**板间净距为 6 mm**。图中机身为设计渲染，实物尺寸以试装为准。HTML 文件请下载到本地打开。
+建议先用裸板跑通音频，再按 [BOM](production/BOM.xlsx) 备料，打印 [00 试片](hardware/parts/fit/00-fit-check.stl) 核对屏窗和 USB-C 开孔。焊接两排 19 针时，保持上下两块 PCB 的**板间净距为 6 mm**。图中机身为设计渲染，实物尺寸以试装为准。HTML 文件请下载到本地打开。
 
-[装配手册](hardware/README.md) · [分盘打印](hardware/bambu/README.md) · [剖面与间隙](hardware/Sections.md) · [从源码重建硬件](hardware/BUILD.md)
+[单件模型](hardware/parts/) · [分盘打印](hardware/bambu/README.md) · [剖面与间隙](hardware/Sections.md) · [从源码重建硬件](hardware/BUILD.md)
 
 ## 开发与测试
 
 [英文安装说明](docs/setup.md)包含两套固件的分步操作。在仓库根目录运行以下测试。直连版用 Python 3 和本机回环网络模拟音箱，无需开发板。涂鸦联调测试还需要 Git、C 编译器、Node.js 22 和 npm。
 
 ```sh
-python3 -m unittest -v test_direct
+python3 -m unittest -v standalone.tests.test_direct
 sh tuya/tools/bootstrap.sh
 (cd tuya/panel && npm ci --ignore-scripts && npm run check)
 sh tuya/tools/test.sh

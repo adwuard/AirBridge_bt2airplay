@@ -1,9 +1,8 @@
 """Generate a standalone two-sided inspection GLB from the exported JLC photoplot."""
-from pathlib import Path
 import sys
 from manifold3d import CrossSection as CS
 from shapely import Point, union_all, orient_polygons
-from film import P, read, polygons
+from film import read, polygons
 import board as b
 sys.path.insert(0,str(b.out.parent/'case'))
 import export
@@ -16,7 +15,7 @@ def plate(g,z,h):
     assert shape.volume()>0
     return shape
 
-outline,layers=read(P/'HMI-04-JLC-Gerber.zip')
+outline,layers=read(b.gerber)
 bores=union_all([Point(x,y).buffer(.5,quad_segs=20) for *_,x,y in b.pads])
 vias=union_all([Point(p).buffer(.15) for p in b.vias])
 holes=bores|vias
@@ -30,4 +29,5 @@ for side,z,s in [('T',.765,1),('B',-.765,-1)]:
                   (side+' / Annuli','dca54c',surface((copper&mask)-bores,0,.035)),
                   (side+' / Tented vias','0d2341',surface(vias,0,.019)),
                   (side+' / esp_bt2airplay white legend','fffef7',surface(ink,.035,.012))])
-export.save(str((P/'HMI-04D.glb').resolve()),parts)
+b.work.mkdir(parents=True,exist_ok=True)
+export.save(str(b.work/'HMI-04D.glb'),parts)

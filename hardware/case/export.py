@@ -3,6 +3,7 @@ from electronics import lettering
 import json
 from electronics import *
 from model import *
+from ab04_paths import MODELS
 def save(name,groups,assemblies=()):
     raw=bytearray()
     doc=dict(asset=dict(version='2.0',generator='AB-04 fit study'),scene=0,scenes=[dict(nodes=[])],
@@ -49,7 +50,9 @@ def save(name,groups,assemblies=()):
     size=28+len(desc)+len(raw)
     blob=struct.pack('<4sIIII',b'glTF',2,size,len(desc),0x4e4f534a)+desc+struct.pack('<II',len(raw),0x004e4942)+raw
     assert len(blob)==size and size%4==0
-    (HERE/name).write_bytes(blob)
+    dest = MODELS / name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(blob)
     print(name,size)
 def kit():
     return [('WROVER-IE '+c,c,ms) for c,ms in devkit().items()]

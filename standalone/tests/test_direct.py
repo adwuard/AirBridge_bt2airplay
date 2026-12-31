@@ -15,7 +15,7 @@ import tempfile
 import time
 import unittest
 
-PROJECT = Path(__file__).parent / "standalone"
+PROJECT = Path(__file__).resolve().parents[1]
 CLIP = PROJECT / "main/tone.raw"
 ADDRESS = "127.0.0.1"
 

@@ -1,4 +1,5 @@
 from model import *
+from ab04_paths import ASSEMBLY, RENDERS
 from electronics import devkit, lettering, pigtail
 import mitsuba as mi
 import sys, math
@@ -75,7 +76,7 @@ u=24 if mode=='open' else (8 if mode=='headers' else 0)
 if mode.startswith('jig-'):
     import jig
     jig.illustrate(mode,add,paint,metal)
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(ASSEMBLY/f'{mode}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='support':
     # Left: freestanding saddle. Right: the two locating tabs inside the
@@ -87,7 +88,7 @@ if mode=='support':
     for label,color,objects in oled_details():
         if label=='J2 housing':continue
         add(label,[under(m) for m in objects],metal(color) if label in ('Pads','Ends','Rings','Flex pads') else paint(color))
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='tie':
     clip=rect(27,4,30,30,0,25)
@@ -95,7 +96,7 @@ if mode=='tie':
     add('tie',cable_tie(),paint('242934',.36))
     add('coax',cable()^clip,paint('215dcc'))
     add('boot',side(33.56,SMA_Z,5.36,9.6)^clip,paint('161a20'))
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='eva':
     # Two local sections. The receptacle, mated plug and crimp stay fixed.
@@ -118,7 +119,7 @@ if mode=='eva':
         closeup('hmi',upperpcb(),'254da2',True)
         for key,color,m in eva_pad(free=lifted):closeup(key,m,color,True)
     light(-3,-33,12,20,11,1.6)
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='guide':
     # Left: insert before mounting the face. Right: longitudinal section.
@@ -137,14 +138,14 @@ if mode=='guide':
             for k,m in armor().items():
                 a0=place(m)
                 if a0.volume()>.001:add(k,a0,paint('e5e8ef' if 'white' in k else '1d2433'))
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='seat':
     tray=base()
     add('tray',tray-board_seat(),paint(housing('303949')))
     add('seats',board_seat(),paint('178ed9'))
     # No adhesive under the devkit.
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='oledback':
     def turn(m):return m.translate((-DISPLAY_X,-DISPLAY_Y,-GLASS_TOP)).rotate((180,0,0))
@@ -153,7 +154,7 @@ if mode=='oledback':
     add('pcba',turn(oled_pcb()),paint('153970'))
     for label,color,parts_ in oled_details():
         add(label,[turn(m).translate((0,0,3.8 if label=='Saddle' else 0)) for m in parts_],metal(color) if label in ('Pads','Ends','Rings','Flex pads') else paint(color))
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='split':
     # Right-end coupons at identical scale, with the lower part in blue.
@@ -170,7 +171,7 @@ if mode=='split':
             add('socket',place(side(52.8,SMA_Z,4.64,.09)),paint('f4f4ef'))
             add('hole',place(side(52.89,SMA_Z,1.59,.02)),paint('160e08'))
     im=mi.render(mi.load_dict(scene))
-    mi.util.write_bitmap(str(HERE.parent/'SMA-split.png'),im,write_async=False)
+    mi.util.write_bitmap(str(RENDERS/'SMA-split.png'),im,write_async=False)
     sys.exit(0)
 if mode=='lock':
     # Plate pulled back along x from the through-hole flange.
@@ -184,14 +185,14 @@ if mode=='lock':
     add('boot',side(30.53,SMA_Z+7,5.36,7.85),paint('181921'))
     add('wire',side(18,SMA_Z+7,1.13,13),paint('16191b'))
     im=mi.render(mi.load_dict(scene))
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),im,write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),im,write_async=False)
     sys.exit(0)
 if mode not in ('board','headers'):
     for label,color,solid in pigtail():
         if label=='Coax' and mode in ('tail','inside','open'):color='198ad7'
         add(label,solid,metal(color) if color in ('dca54c','d9a348') else paint(color))
 if mode=='tail':
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode not in ('board','inside','headers'):
     add('body',top(classic=pal==0).translate((0,0,z)),paint(palette[0],.32))
@@ -222,7 +223,7 @@ else:
     add('contact',rect(-43.1,0,3.4,6.2,USB_Z-.3,.6),paint('1f2233'))
     add('pcb',els['pcb'],paint('151a24'))
 if mode=='board':
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode!='headers':add('keeper',saddle(),paint('ef2424'))
 if mode in ('inside','open','headers'):
@@ -255,7 +256,7 @@ for i in range(4):
     add('jpad'+str(i),disc(DISPLAY_X-3.81+i*2.54,12+DISPLAY_Y,12.8+u,1.8,.1),metal('cfaa70'))
     add('oledpin'+str(i),j2_pins()[i].translate((0,0,u+v)),metal('c2c4cb'))
 if mode=='headers':
-    mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
+    mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),mi.render(mi.load_dict(scene)),write_async=False)
     sys.exit(0)
 if mode=='marked':
     from markings import surfaces
@@ -276,4 +277,4 @@ if mode!='open':
 if mode=='stand':add('stand',stand(),paint('d3d6db'))
 s=mi.load_dict(scene)
 im=mi.render(s)
-mi.util.write_bitmap(str(HERE.parent/f'{mode}-{pal}.png'),im,write_async=False)
+mi.util.write_bitmap(str(RENDERS/f'{mode}-{pal}.png'),im,write_async=False)

@@ -3,7 +3,10 @@ import math,itertools
 from pathlib import Path
 import csv
 out=Path(__file__).resolve().parent
-fab=out/'gerbers'
+root=out.parents[1]
+fab=root/'production'/'pcb'
+gerber=fab/'HMI-04-JLC-Gerber.zip'
+work=root/'.work'/'ab04'
 W,H=65.50,30
 # USB at left. X of first pad uses symmetric end margins on the 53.80 board.
 LENGTH,DEPTH,SPAN,ROWS=53.80,27.94,45.72,25.40

@@ -15,10 +15,10 @@ if __name__=='__main__':
     args = parser.parse_args()
     b.LABEL.update({30:'侧抽定距条',31:'翻面焊接底托'})
     if args.verify_only:
-        b.verify(b.HERE / (NAME + '.3mf'), PLATES)
+        b.verify(b.print_project(NAME), PLATES)
         raise SystemExit(0)
     # Reuse the released mono preset, including user machine settings.
-    with ZipFile(b.HERE/'AB04-P2S.3mf') as src:
+    with ZipFile(b.print_project('AB04-P2S')) as src:
         config=json.loads(src.read('Metadata/project_settings.config'))
     dest=b.finish(b.project(NAME,PLATES,config),PLATES)
     b.verify(dest,PLATES)

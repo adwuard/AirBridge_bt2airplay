@@ -1,5 +1,6 @@
 """A4 mechanical check sheet for the A/B two-hole interface."""
 from model import *
+from ab04_paths import ASSEMBLY
 from xml.etree import ElementTree as ET
 p=['<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297"><rect width="210" height="297" fill="white"/><g font-family="PingFang SC, Microsoft YaHei, sans-serif">']
 ink='#18253b'; red='#d93436'; blue='#1652af'; gold='#eeb955'; gray='#8a99ac'
@@ -69,4 +70,4 @@ txt(110,284,'按 A4 原尺寸打印，先量 50 mm 标尺。',3.1)
 p.append('</g></svg>')
 s='\n'.join(p)
 ET.fromstring(s)
-(HERE/'SMA-fit.svg').write_text(s)
+(ASSEMBLY/'SMA-fit.svg').write_text(s)

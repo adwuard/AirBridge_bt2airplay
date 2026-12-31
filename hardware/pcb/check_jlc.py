@@ -48,4 +48,4 @@ assert len(nets)==50 and {(refs[p],k):n for p,k,n in nets}==expected
 print('Native single-file project / schematic / PCB: 50 pins match including NC')
 assert sorted(pour_layers)==[1,2] and filled==2
 assert Counter(via_match)==Counter((x,y,.65,.3) for x,y in b.vias)
-proof(folder/'HMI-04-JLC-Gerber.zip',folder)
+proof()
