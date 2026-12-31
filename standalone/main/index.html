@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102b29">
+<title>AirBridge · 音箱控制</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4ef;color:#102b29;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:540px;margin:auto;padding:24px 16px}header{display:flex;align-items:center;gap:10px;margin:8px 4px 24px}
+strong{letter-spacing:-.5px;font-size:24px}header small{margin-left:auto;color:#536865;letter-spacing:2px}
+section{background:white;border-radius:20px;padding:22px;margin:12px 0;box-shadow:0 2px 8px #102b2908}
+h1,h2{margin:0 0 12px;font-size:19px}p{margin:8px 0;font-size:14px;color:#526661}
+label{display:block;margin:10px 0 0;font-size:14px}button,select,input{font:inherit;padding:11px 14px;border:1px solid #dce6df;border-radius:12px;width:100%;margin-top:8px;background:#f4f7f5;color:inherit;min-height:48px}
+button{cursor:pointer;color:#104b41;border:0;background:#d9f3e7;font-weight:600}button:active{filter:brightness(.92)}
+button.primary{background:#12584e;color:white}button.stop{background:#fff0e9;color:#a6331d}
+input:focus,select:focus{outline:2px solid #157a66}button:disabled{opacity:.5}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}#msg{position:sticky;top:10px;white-space:pre-line;padding:12px 16px;background:#fdf5cf;border-radius:14px}#msg:empty{display:none}
+.hero{color:white;background:#102b29}.hero p{color:#bee9d8}#state{font-size:24px;margin:4px 0}#stats{font-variant-numeric:tabular-nums;font-size:13px}
+#diagnostics dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+#diagnostics dt{font-size:13px;color:#526661}#diagnostics dd{margin:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#diagnostics p{border-top:1px solid #dce6df;margin:14px 0 0;padding-top:12px;font-size:13px}
+#diagnostics .warning{color:#a6331d}
+#auth{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,3vw,12px);max-width:300px;margin:20px auto 8px}
+#auth input{min-width:0;padding:0;margin:0;aspect-ratio:1;text-align:center;font:600 26px/1 ui-monospace,monospace;caret-color:#157a66}
+#auth[aria-busy=true]{opacity:.65}#auth input[aria-invalid=true]{border-color:#a6331d}
+#target{overflow-wrap:anywhere}#device{margin:16px 6px;color:#536865;font-size:13px}
+#uuid{display:block;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+#copy{width:auto;padding:0 10px;min-height:40px;background:none;font-size:14px;margin:0}
+#mode .row{padding:4px;background:#eef3ef;border-radius:14px;gap:4px}
+#mode label{position:relative;margin:0;text-align:center;cursor:pointer}
+#mode input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+#mode span{display:block;line-height:48px;border-radius:11px;font-weight:600;font-size:16px}
+#mode input:checked+span{background:#12584e;color:white}
+#mode input:focus-visible+span{outline:2px solid #157a66;outline-offset:2px}
+#selection select{min-width:0;text-overflow:ellipsis}
+#reverse{background:#edf3ef}
+@media(max-width:360px){section{padding:16px}.row button{padding-inline:5px}}
+</style>
+<main>
+<header><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#12584e"/><path d="M8 16v4m5-9v14m5-19v24m5-17v10m5-7v4" stroke="#a5f8cb" stroke-width="3" stroke-linecap="round"/></svg><strong>AirBridge</strong><small>ESP32</small></header>
+<div id="msg" role="status"></div>
+<section id="access">
+<h1>连接你的音频桥</h1>
+<p id="hint">输入 4 位管理码，填满自动连接。英文字母不分大小写。</p>
+<form id="auth" aria-label="设备管理码" aria-describedby="hint msg" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off">
+<input aria-label="管理码第 1 位" maxlength="1" required>
+<input aria-label="管理码第 2 位" maxlength="1" required>
+<input aria-label="管理码第 3 位" maxlength="1" required>
+<input aria-label="管理码第 4 位" maxlength="1" required>
+</form>
+</section>
+<section id="setup" hidden>
+<h1 id="setupTitle" tabindex="-1">连接家庭 Wi-Fi</h1><p>选择与 HomePod 互通的 2.4 GHz 网络。</p>
+<form id="network"><label>无线网络名称<input id="ssid" required maxlength="32"></label>
+<label>Wi-Fi 密码<input id="pass" required type="password" minlength="8" maxlength="63" autocomplete="off"></label>
+<button class="primary">保存并重启</button></form>
+</section>
+<div id="control" hidden>
+<section class="hero"><small id="wifi"></small><h1 id="state" tabindex="-1"></h1><p id="target"></p><p id="stats"></p><p id="reason"></p>
+<button class="stop" data-act="stop">停止转发</button></section>
+<section>
+<h2>AirPlay 音箱</h2>
+<div id="mode" hidden>
+<div class="row" role="radiogroup" aria-label="音箱模式">
+<label><input id="single" type="radio" name="mode" checked><span>单音箱</span></label>
+<label><input id="dual" type="radio" name="mode"><span>双音箱</span></label>
+</div>
+<p id="dualHint" hidden>请选择两台不同的音箱。左右声道各用一条 AirPlay 连接，两边可能有延迟差。</p>
+</div>
+<p>只连接选定的设备。组合音箱可能分别显示，请核对名称和地址。</p>
+<button id="scan">扫描局域网</button>
+<form id="selection" hidden>
+<label><span id="leftLabel">可用音箱</span><select id="list" required></select></label>
+<div id="rightField" hidden>
+<label>右音箱<select id="right" disabled></select></label>
+<button id="reverse" type="button">交换当前选择</button>
+</div>
+<p>保存后不会自动播放。请到下方手动试听。</p>
+<button class="primary">保存目标</button></form>
+</section>
+<section>
+<h2>试听与配对</h2>
+<p>请先调低音箱音量。试听为 441 Hz 测试音，开头 2 秒淡入，末尾淡出。</p>
+<div class="row"><button data-act="demo">试听 6 秒</button><button data-act="pair">开放配对</button></div>
+<div id="channelTools" hidden>
+<p>声道测试会在已保存的音箱上播放 6 秒中文提示，帮你确认左右方向。</p>
+<button id="channels">左右声道测试</button>
+<button id="swap" hidden>互换左右</button>
+<p id="swapHint" hidden>听到的左右声道反了？等测试结束后点「互换左右」直接保存，再测试一次。</p>
+</div>
+<p>板载 IO0 短按开放蓝牙配对，120 秒内连接 AirBridge。已保存音箱且没有播放时，快速双击 IO0 可试听。按住 5 秒再松开会重启配网。</p>
+</section>
+<section id="diagnostics" hidden>
+<h2 id="session"></h2>
+<dl>
+<div><dt>已发出</dt><dd id="sent"></dd></div>
+<div><dt>重试后仍未发出</dt><dd id="unsent"></dd></div>
+<div><dt>发送拥堵</dt><dd id="congestion"></dd></div>
+<div><dt>最大发送延迟</dt><dd id="late"></dd></div>
+<div><dt>音箱请求重传</dt><dd id="requests"></dd></div>
+<div><dt>已重传</dt><dd id="resent"></dd></div>
+<div><dt>上电以来会话失败</dt><dd id="failed"></dd></div>
+<div><dt>最近系统错误号</dt><dd id="errno"></dd></div>
+</dl>
+<p>蓝牙缓冲裁剪或溢出发生在发送前。音箱请求重传的包可能已补发，实际听感请以音箱为准。</p>
+</section>
+</div>
+<footer id="device" hidden>设备 UUID<button id="copy" aria-label="复制设备 UUID">复制</button><span id="copied" role="status"></span><code id="uuid"></code></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),msg=text=>$('msg').textContent=text;
+let token='',busy=false,selected='',rightId='',stereoSupported=false;
+async function api(body){
+ const res=await fetch('/api',{method:'POST',headers:{'X-AirBridge':token},body});
+ const text=await res.text(); if(!res.ok)throw Object.assign(Error(text),{status:res.status}); return text;
+}
+const errors={'-1':'会话失败，请检查网络和音箱访问设置','-2':'播放已停止','-3':'网络延迟过高，已停止','-4':'可用内存不足','-5':'请先选择音箱','-6':'找不到唯一的已选音箱，请重新扫描'};
+function diagnostics(room,live,online){
+ // A legacy status ends with the room name, which may itself start with "rt=".
+ const hasMetrics=/^rt=(?:\d+,){6}-?\d+,-?\d+,\d+$/.test(room[0]||'');
+ $('diagnostics').hidden=!hasMetrics;
+ if(!hasMetrics)return;
+ const [sent,busy,lost,requested,resent,late,rssi,err,failed]=room.shift().slice(3).split(',').map(Number);
+ if(online)$('wifi').textContent+=rssi<0?' · '+rssi+' dBm':' · 信号未知';
+ $('session').textContent=live?'AirPlay · 本次传输':'AirPlay · 最近传输';
+ $('sent').textContent=sent+' 包';
+ $('unsent').textContent=lost+' 包';
+ $('unsent').className=lost?'warning':'';
+ $('congestion').textContent=busy+' 次';
+ $('late').textContent=late+' ms';
+ $('requests').textContent=requested+' 包';
+ $('resent').textContent=resent+' 包';
+ $('failed').textContent=failed+' 次';
+ $('errno').textContent=err?String(err):'无';
+}
+function showMode(dual){
+ $('single').checked=!dual;$('dual').checked=dual;
+ $('dualHint').hidden=$('rightField').hidden=!dual;
+ $('leftLabel').textContent=dual?'左音箱':'可用音箱';
+ $('right').required=dual;$('right').disabled=!dual;
+}
+$('dual').onchange=$('single').onchange=()=>showMode(stereoSupported&&$('dual').checked);
+async function update(){
+ const [setup,net,pair,bt,music,live,rc,hz,drops,gaps,id,queued,goal,tx,frames,peakIn,peakOut,demo,uuid,...room]=(await api('status')).split(' ');
+ selected=id||'';$('access').hidden=true;$('setup').hidden=setup!=='1';$('control').hidden=setup==='1';
+ $('device').hidden=!uuid;
+ if(uuid && $('uuid').textContent!==uuid)$('uuid').textContent=uuid;
+ $('wifi').textContent=net==='1'?'Wi-Fi 已连接':'正在连接 Wi-Fi';
+ diagnostics(room,live==='1',net==='1');
+ const field=/^stereo=(0|[0-9a-f]{12})$/i.exec(room[0]||'');
+ if(field)room.shift();
+ const nextRight=field&&field[1]!=='0'?field[1].toUpperCase():'';
+ // Leave a pending selection alone during the three-second status refresh.
+ if(stereoSupported!==!!field||nextRight!==rightId)showMode(!!nextRight);
+ stereoSupported=!!field;rightId=nextRight;
+ $('mode').hidden=$('channelTools').hidden=!stereoSupported;
+ $('swap').hidden=$('swapHint').hidden=!rightId;
+ $('channels').disabled=$('swap').disabled=!selected||live==='1'||music==='1'||net!=='1';
+ const streaming=demo==='1'?'AirPlay 试听中':music==='1'?'蓝牙转发中':'正在播放蓝牙尾音';
+ const idle=music==='1'?'蓝牙正在播放，尚未转发':bt==='1'?'蓝牙已连接，等待媒体音频':pair==='1'?'等待配对':'等待手机连接';
+ $('state').textContent=live==='1'?(tx==='1'?streaming:'正在连接音箱'):idle;
+ const option=Array.from($('list').options).find(o=>o.value===selected);
+ const saved=room.join(' ').trim(),ip=option?.dataset.ip;
+ $('target').textContent=rightId?'双音箱 · '+(saved||'左 '+selected+' · 右 '+rightId):
+  selected?'播放到 '+(saved?saved+(ip?' · '+ip:''):option?.text||selected):'尚未选择音箱';
+ const buffering=live==='1'&&music==='1'&&+goal?'蓝牙缓冲 '+queued+' ms（目标 '+goal+' ms） ·  ':'';
+ const input=bt==='1'&&frames?'已接收 '+frames+' 帧  ·  ':'';
+ const level=v=>+v?Math.round(20*Math.log10(v/32768))+' dBFS':'静音';
+ const levels=music==='1'?'  ·  蓝牙输入 '+level(peakIn)+'  ·  转发前 '+level(peakOut):'';
+ $('stats').textContent=(+hz?hz+' Hz  ·  ':'')+input+buffering+'缓冲裁剪或溢出 '+drops+' 次  ·  缓冲不足 '+gaps+' 次'+levels;
+ $('reason').textContent=live==='1'?'':errors[rc]||(+rc>0?'音箱拒绝会话，RTSP '+rc:'');
+}
+async function action(fn){if(busy)return;busy=true;msg('');try{await fn()}catch(e){msg(e.message)}finally{busy=false}}
+const auth=$('auth'),cells=Array.from(auth.querySelectorAll('input'));
+const preview=globalThis.location?.protocol==='file:';
+if(preview)$('hint').textContent='这是本地预览。请访问开发板的 IP 地址或 .local 网址，输入 4 位管理码。';
+function login(){
+ if(busy || $('access').hidden || cells.some(c=>!/^[A-Z0-9]$/.test(c.value)))return;
+ if(preview){for(const c of cells)c.value='';cells[0].focus();msg('预览完成。实际登录请打开开发板管理页。');return}
+ return action(async()=>{
+  token=cells.map(c=>c.value).join('');
+  auth.setAttribute('aria-busy','true');
+  for(const c of cells)c.readOnly=true;
+  try{await update();$($('setup').hidden?'state':'setupTitle').focus()}
+  catch(e){token='';for(const c of cells)c.setAttribute('aria-invalid','true');throw e}
+  finally{
+   auth.setAttribute('aria-busy','false');
+   for(const c of cells){c.value='';c.readOnly=false}
+   if(!token)cells[0].focus();
+  }
+ });
+}
+function fill(i,text){
+ if(busy || $('access').hidden)return;
+ for(const c of cells)c.removeAttribute('aria-invalid');
+ if(!/^[a-zA-Z0-9]{1,4}$/.test(text)){
+  msg('请输入 4 位数字或英文字母');return;
+ }
+ if(text.length===4)i=0;
+ if(i+text.length>4){msg('粘贴的字符超过剩余格数');return}
+ msg('');
+ for(const ch of text.toUpperCase())cells[i++].value=ch;
+ if(cells.every(c=>c.value))return login();
+ (cells[i]||cells.find(c=>!c.value)).focus();
+}
+cells.forEach((cell,i)=>{
+ cell.onfocus=cell.onclick=()=>cell.select();
+ cell.oninput=()=>{
+  if(busy || !cell.value)return;
+  const text=cell.value;cell.value='';return fill(i,text);
+ };
+ cell.onpaste=e=>{e.preventDefault();return fill(i,e.clipboardData.getData('text').trim())};
+ cell.onkeydown=e=>{
+  if(busy)return;
+  if(e.key==='Backspace'&&!cell.value&&i){e.preventDefault();cells[i-1].value='';cells[i-1].focus()}
+  if(e.key==='ArrowLeft'&&i){e.preventDefault();cells[i-1].focus()}
+  if(e.key==='ArrowRight'&&i<3){e.preventDefault();cells[i+1].focus()}
+ };
+});
+auth.onsubmit=e=>{e.preventDefault();return login()};
+$('copy').onclick=async()=>{
+ const id=$('uuid');
+ try{
+  if(navigator.clipboard)await navigator.clipboard.writeText(id.textContent);
+  else{
+   const range=document.createRange(),selection=window.getSelection();
+   range.selectNodeContents(id);selection.removeAllRanges();selection.addRange(range);
+   if(!document.execCommand('copy'))throw Error();
+   selection.removeAllRanges();
+  }
+  $('copied').textContent='已复制';
+ }catch{$('copied').textContent='请选中下方 UUID 复制'}
+};
+$('network').onsubmit=e=>{e.preventDefault();action(async()=>{msg(await api('wifi\n'+$('ssid').value+'\n'+$('pass').value));$('pass').value=''})};
+$('scan').onclick=()=>action(async()=>{
+ $('selection').hidden=true;msg('正在发现 AirPlay 音箱…');
+ const rows=(await api('scan')).split('\n').filter(Boolean);
+ for(const [select,saved] of [[$('list'),selected],[$('right'),rightId]]){
+  select.replaceChildren(new Option('请选择设备',''));
+  for(const row of rows){
+   const [id,ip,name]=row.split('\t'),item=new Option(name+' · '+ip,id);
+   item.dataset.ip=ip;select.add(item);
+  }
+  select.value=rows.some(row=>row.startsWith(saved+'\t'))?saved:'';
+ }
+ $('selection').hidden=!rows.length;msg(rows.length?'发现 '+rows.length+' 台设备':'未发现设备，请检查家庭网络');
+});
+$('reverse').onclick=()=>{
+ const left=$('list'),right=$('right');
+ [left.value,right.value]=[right.value,left.value];
+ msg('已交换选择，保存目标后生效');
+};
+$('selection').onsubmit=e=>{
+ e.preventDefault();
+ return action(async()=>{
+  const dual=stereoSupported&&$('dual').checked,left=$('list').value,right=$('right').value;
+  if(!left||(dual&&!right))throw Error(dual?'请分别选择左、右音箱':'请选择音箱');
+  if(dual&&left===right)throw Error('左右声道需要两台不同的音箱');
+  msg(await api(dual?'stereo\n'+left+'\n'+right:'pick\n'+left));
+  $('selection').hidden=true;await update();
+ });
+};
+$('channels').onclick=()=>stereoSupported&&action(async()=>{msg(await api('channels'));await update()});
+$('swap').onclick=()=>rightId&&action(async()=>{msg(await api('swap'));$('selection').hidden=true;await update()});
+for(const btn of document.querySelectorAll('[data-act]'))btn.onclick=()=>action(async()=>{msg(await api(btn.dataset.act));await update()});
+setInterval(()=>{if(!busy&&!$('control').hidden)update().catch(e=>msg(e.status===429?e.message:'连接已断开，请刷新页面'))},3000)
+</script>
+</html>

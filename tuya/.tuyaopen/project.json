@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "AirBridge",
+  "version": "0.2.0",
+  "type": "panel-app",
+  "framework": "ray",
+  "description": "AirBridge 蓝牙输入与 AirPlay 输出控制面板。固件在 firmware/ 下独立使用 ESP-IDF 构建。"
+}

@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "AirBridge · 生成离线交互预览",
+      "type": "process",
+      "command": "node",
+      "args": ["tools/preview.cjs"],
+      "options": { "cwd": "${workspaceFolder}/panel" },
+      "problemMatcher": []
+    },
+    {
+      "label": "AirBridge · 构建 Ray 面板",
+      "type": "process",
+      "command": "node",
+      "args": ["node_modules/@ray-js/cli/bin/ray", "build", "--target", "tuya", "--no-sourcemap"],
+      "options": { "cwd": "${workspaceFolder}/panel" },
+      "problemMatcher": []
+    },
+    {
+      "label": "AirBridge · 检查 TuyaOpen 面板",
+      "type": "process",
+      "command": "node",
+      "args": ["tools/ide-preview.cjs", "--check"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "AirBridge · 启动 TuyaOpen CLI 预览",
+      "type": "process",
+      "command": "node",
+      "args": ["tools/ide-preview.cjs", "--serve"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

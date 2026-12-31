@@ -1,0 +1,6 @@
+# Keep the direct firmware's NVS, PHY and application offsets.
+nvs, data, nvs, 0x9000, 0x6000
+phy_init, data, phy, 0xf000, 0x1000
+factory, app, factory, 0x10000, 3M
+ab_keys, data, nvs, 0x310000, 0x6000
+ab_cloud, data, nvs, 0x316000, 0x20000

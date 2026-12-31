@@ -14,3 +14,6 @@
 *.xlsx binary
 hardware/pcb/LCEDA/AirBridge-AB04/** -text
 hardware/pcb/gerbers/** -text whitespace=cr-at-eol,-blank-at-eof
+tuya/panel/preview.html -text -diff linguist-generated=true
+*.sh text eol=lf
+*.cjs text eol=lf

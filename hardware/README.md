@@ -1,6 +1,6 @@
-# esp_bt2airplay · AB-04 双孔法兰版 / HMI-04D
+# AirBridge · AB-04 双孔法兰版 / HMI-04D
 
-[仓库首页](../README.md) · [重建与校验](BUILD.md) · [整机 BOM](BOM.xlsx) · [带图清单](BOM.html) · [打印顺序](bambu/README.md)
+[AirBridge](../README.md#build-the-enclosure) · [中文首页](../README.zh-CN.md) · [重建与校验](BUILD.md) · [整机 BOM](BOM.xlsx) · [带图清单](BOM.html) · [打印顺序](bambu/README.md)
 
 ![AB-04 象牙白装配效果，右侧为带六角 SMA 接头的短棒天线](right-1.png)
 

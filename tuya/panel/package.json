@@ -1,0 +1,27 @@
+{
+  "name": "airbridge-panel",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "build": "ray build --target tuya --no-sourcemap",
+    "start": "ray start --target web",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test && npm run build && node tools/check-build.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "preview": "node tools/preview.cjs"
+  },
+  "dependencies": {
+    "@ray-js/ray": "1.7.55",
+    "react": "17.0.2"
+  },
+  "devDependencies": {
+    "@ray-js/cli": "1.7.55",
+    "@types/react": "17.0.88",
+    "react-dom": "17.0.2",
+    "react-test-renderer": "17.0.2",
+    "typescript": "5.7.3"
+  },
+  "overrides": {
+    "webpack": "5.105.4"
+  }
+}

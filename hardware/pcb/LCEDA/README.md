@@ -1,4 +1,6 @@
-# esp_bt2airplay · AB-04 / HMI-04D
+# AirBridge AB-04 / HMI-04D
+
+[English wiring and assembly guide](../../../docs/hardware.md) · [中文首页](../../../README.zh-CN.md)
 
 微雪 ESP32-DEV-KIT-WROVER-IE 上方的 OLED 与按键转接板。开发板、屏幕和天线尾线均为外购件。装配方向是元件面朝上，USB-C 朝左，SMA 朝右。
 
@@ -12,7 +14,7 @@
 - 目录版打开 [AirBridge-AB04.eprj3](AirBridge-AB04/AirBridge-AB04.eprj3)，请保留同目录的 pcb 和 sch 文件夹。两份是同一设计的独立副本，选其中一份编辑即可。
 - 默认隐藏背面丝印以免镜像文字与正面重叠。编辑背面时打开 Bot Silk Layer，隐藏 Top Silk Layer，再切换到背面视角。覆铜是两块可重建的 GND 实心铺铜区。改走线后重新覆铜、执行 DRC、重新导出。
 - 字标与等宽字为矢量线条，二维码为填充图形，不依赖电脑字体。图形可在编辑器里选取修改，不能当作单个文字框输入。[legend.py](../legend.py) 包含字形和二维码源数据。
-- 背面文字和二维码均指向 [github.com/adwuard/esp_bt2airplay](https://github.com/adwuard/esp_bt2airplay)。仓库当前为私有，扫码不会自动授予访问权限。PCB 交给他人后，仓库地址本身可见。
+- 背面文字和二维码仍使用旧地址 `github.com/adwuard/esp_bt2airplay`，GitHub 当前会转到 [AirBridge_bt2airplay](https://github.com/adwuard/AirBridge_bt2airplay)。仓库当前为私有，扫码不会自动授予访问权限。PCB 交给他人后，仓库地址本身可见。
 - `esp_bt2airplay` 主字标位于屏幕下方，背面二维码位于两板之间。装配前扫码或拍照留档。按键旁的 TAP PAIR 表示短按开放配对，5S WI-FI 表示长按 5 秒再松开进入配网。
 
 ## 尺寸与接线

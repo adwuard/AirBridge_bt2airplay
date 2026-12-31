@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.16)
+set(PROJECT_VER "0.2.0")
+get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+set(CORE "${ROOT}/.work/tuya/tuyaopen-core" CACHE PATH "Pinned checkout, see tools/bootstrap.sh")
+if(NOT EXISTS "${CORE}/third_party/coreHTTP/source/dependency/3rdparty/llhttp/src/api.c")
+    message(FATAL_ERROR "Run tuya/tools/bootstrap.sh to fetch TuyaOpen Core")
+endif()
+set(EXTRA_COMPONENT_DIRS "${CORE}" "${CMAKE_CURRENT_SOURCE_DIR}/port")
+if(DEFINED ENV{AB_IDF_MBEDTLS})
+    list(APPEND EXTRA_COMPONENT_DIRS "$ENV{AB_IDF_MBEDTLS}")
+endif()
+if(EXISTS "${ROOT}/standalone/managed_components/espressif__mdns/CMakeLists.txt")
+    list(APPEND EXTRA_COMPONENT_DIRS "${ROOT}/standalone/managed_components/espressif__mdns")
+endif()
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(airbridge_tuya)
+# Use ESP-IDF's alternate mutex definition. Tuya initializes the callbacks
+# with the matching {handle, is_valid} layout in its platform adapter.
+idf_component_get_property(tlsdir mbedtls COMPONENT_DIR)
+foreach(lib mbedtls mbedcrypto mbedx509)
+    target_include_directories(${lib} PUBLIC "${tlsdir}/port/mbedtls_rom")
+endforeach()
+target_include_directories(tuya_transport BEFORE PRIVATE "${CORE}/iot-core/tuya_transport/config")
+include(compat.cmake)
+# IDF normalizes paths under the project and IDF roots. The audio sources,
+# Core and optional local components live one level outside those roots.
+foreach(lib IN ITEMS ${TUYAOPEN_CORE_LIBS} tuyaopen-port __idf_main __idf_espressif__mdns
+                     __idf_mbedtls mbedcrypto mbedtls mbedx509)
+    get_target_property(kind ${lib} TYPE)
+    if(NOT kind STREQUAL "INTERFACE_LIBRARY")
+        target_compile_options(${lib} PRIVATE "-fmacro-prefix-map=${ROOT}=/airbridge")
+    endif()
+endforeach()

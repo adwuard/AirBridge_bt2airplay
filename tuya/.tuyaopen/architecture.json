@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "surfaces": {
+    "miniapp": {
+      "enabled": true,
+      "scaffolded": true,
+      "path": "source/miniapp",
+      "panelKind": "panel-app",
+      "entrypoint": "source/miniapp/src/app.tsx"
+    },
+    "embedded": {
+      "enabled": false,
+      "scaffolded": false,
+      "path": "firmware",
+      "platform": "esp32",
+      "framework": "esp-idf"
+    }
+  },
+  "modules": [
+    {
+      "id": "panel",
+      "name": "AirBridge",
+      "kind": "component",
+      "surface": "miniapp",
+      "language": "TypeScript",
+      "sources": ["source/miniapp/src/"]
+    }
+  ],
+  "dependencies": [
+    { "id": "@ray-js/ray", "version": "1.7.55", "surface": "miniapp", "kind": "npm" }
+  ],
+  "components": []
+}
