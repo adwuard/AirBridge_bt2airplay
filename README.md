@@ -30,7 +30,7 @@ The prototype uses a **Waveshare ESP32-DEV-KIT-WROVER-IE, N16R8**. Connect its 2
 
 The panel follows the Tuya Smart app language each time it opens or returns to the foreground. Chinese locales use Simplified Chinese. Other languages default to English. If the app language is unavailable, the panel checks the phone language. Phone and speaker names stay as you entered them.
 
-![Offline MiniApp preview with speaker routing, receiver selection and the device guide](docs/images/panel.png)
+![AirBridge Audio in English showing dual speakers, right-channel selection and the interactive guide](docs/images/panel-en.png)
 
 | In the MiniApp | What you can do |
 |---|---|
