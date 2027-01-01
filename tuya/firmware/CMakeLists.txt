@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-set(PROJECT_VER "0.2.0")
+set(PROJECT_VER "0.4.0")
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(CORE "${ROOT}/.work/tuya/tuyaopen-core" CACHE PATH "Pinned checkout, see tools/bootstrap.sh")
 if(NOT EXISTS "${CORE}/third_party/coreHTTP/source/dependency/3rdparty/llhttp/src/api.c")

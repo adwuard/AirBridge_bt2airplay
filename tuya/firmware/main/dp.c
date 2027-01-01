@@ -1,6 +1,8 @@
 // DP 101 is a request envelope. Execute on the control task, never on the
 // A2DP, GATT or MQTT callbacks. Only the Tuya client task publishes reports.
 #include "bridge.h"
+#include "qos.h"
+#include "analytics.h"
 #include "bt_devices.h"
 #include "cJSON.h"
 #include <ctype.h>
@@ -24,7 +26,7 @@ static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 #endif
 
 typedef struct { char text[AB_DP_MAX+1]; } text;
-typedef struct { char q[9]; const char *result; } receipt;
+typedef struct { char q[9]; const char *result; int page; } receipt;
 typedef struct { char actual[13], handle[13]; } alias;
 static nvs_handle_t storage;
 static EXT_RAM_BSS_ATTR text incoming[5], report[13]; // 102..114
@@ -32,7 +34,11 @@ static unsigned head, tail, dirty;
 static atomic_bool refresh, scanned;
 static receipt recent[16];
 static unsigned next_receipt;
-static int64_t update_at, signal_at;
+static int64_t update_at, quality_at;
+static audio_quality quality;
+static char extension[49];
+static bool quality_requested, was_streaming;
+static unsigned pair_seconds;
 static int rssi;
 static EXT_RAM_BSS_ATTR speaker_t speakers[AB_SPEAKERS], discovered[AB_SPEAKERS];
 static unsigned count, found;
@@ -172,8 +178,30 @@ static void pages(bool bt,bool force)
         stage((bt?104:108)+i/2,page.text,force);
     }
 }
-static void snapshot(unsigned seconds,bool force,bool send_rooms)
+static void snapshot(int64_t now,unsigned seconds,bool force,bool send_rooms)
 {
+    // Local counters and the LED remain responsive. Only freeze a new cloud
+    // snapshot at session boundaries, on explicit request or after 5 minutes.
+    audio_quality current=audio_meter.value;
+    bool stream=sending;
+    bool manual=quality_requested;
+    quality_requested=false;
+    bool final=analytics_take_final(&current,extension);
+    if (final || force || manual || stream!=was_streaming ||
+        (stream && (now>=quality_at || current.session!=quality.session))) {
+        bool same=current.session==quality.session;
+        current.flags=(current.lost>(same?quality.lost:0) ? Q_LOSS : 0) |
+                      (current.gaps>(same?quality.gaps:0) ? Q_GAP : 0) |
+                      (current.requests>(same?quality.requests:0) ? Q_REQUEST : 0);
+        quality=current;
+        if (!final) analytics_live(extension);
+        rssi=wifi_rssi;
+        quality_at=now+300000;
+        was_streaming=stream;
+    }
+    // Let the phone run the countdown. No 120 one-second DP writes.
+    if (pair_request) seconds=120;
+    if (force || manual || !seconds || !pair_seconds) pair_seconds=seconds;
     paired=ab_bt_list(devices);
     prune();
     char l[89],r[89]; text v;
@@ -187,22 +215,38 @@ static void snapshot(unsigned seconds,bool force,bool send_rooms)
         "{\"bt\":\"%s\",\"audio\":\"%s\",\"auto\":%s,\"left\":\"%s\",\"right\":\"%s\","
         "\"code\":%d,\"rssi\":%d,\"lost\":%u,\"pair\":%u,\"rc\":%s}",
         bt,audio,ab_bt_auto()?"true":"false",room_id(saved.left.id),room_id(saved.right.id),
-        (int)last_result,rssi,(unsigned)transport.lost,pair_request?120:seconds,
+        (int)last_result,rssi,quality.lost,pair_seconds,
         ab_bt_media_ready()?"true":"false");
-    if (n>0 && n<(int)sizeof v.text) stage(103,v.text,force);
+    if (n>0 && n<(int)sizeof v.text) {
+        // The basic state stays valid even if an unusually large collection
+        // of counters would exceed the product's 255-byte DP limit.
+        size_t spare=sizeof v.text-(n-1);
+        int extra=snprintf(v.text+n-1,spare,",\"q\":[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u]}",
+            quality.codec,quality.rate,quality.kbps,quality.buffer_ms,quality.sent,
+            quality.requests,quality.resent,quality.gaps,quality.late_ms,quality.flags);
+        if (extra<0 || (size_t)extra>=spare) { v.text[n-1]='}'; v.text[n]=0; }
+        else if (*extension) {
+            size_t end=(size_t)(n-1)+extra-1;
+            if (sizeof v.text-end>=sizeof ",\"x\":\"\"}"+48)
+                snprintf(v.text+end,sizeof v.text-end,",\"x\":\"%s\"}",extension);
+        }
+        stage(103,v.text,force || manual || final);
+    }
     pages(true,force);
     if (force || send_rooms) pages(false,true);
 }
 
-static void acknowledge(const char *q,const char *result,bool remember)
+static void acknowledge(const char *q,const char *result,bool remember,int page)
 {
-    char response[80];
+    char response[256];
     if (remember) {
         receipt *slot=&recent[next_receipt++%16];
         strcpy(slot->q,q);
         slot->result=result;
+        slot->page=page;
     }
-    snprintf(response,sizeof response,"{\"q\":\"%s\",\"result\":\"%s\"}",q,result);
+    if (page>=0) analytics_page((unsigned)page,q,response);
+    else snprintf(response,sizeof response,"{\"q\":\"%s\",\"result\":\"%s\"}",q,result);
     stage(102,response,true);
 }
 static void scan_task(void *unused)
@@ -252,7 +296,11 @@ static const char *dispatch(cJSON *o,const char *q)
 {
     const char *op=field(o,"op");
     if (!op) return "invalid";
-    if (!strcmp(op,"refresh")) { refresh=true; return "ok"; }
+    if (!strcmp(op,"refresh")) {
+        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(o,"quality"))) quality_requested=true;
+        else refresh=true;
+        return "ok";
+    }
     if (!online) return "offline";
     if (!strcmp(op,"stop")) {
         blocked=true; testing=NONE_QUEUED; revision++;
@@ -311,7 +359,6 @@ static const char *dispatch(cJSON *o,const char *q)
 
 void ab_dp_tick(int64_t now,unsigned seconds)
 {
-    if (now>=signal_at) { rssi=wifi_rssi; signal_at=now+30000; }
     // A failed in-flight report may restore an older receipt while a key is
     // down. Never delay RELEASE behind the cloud's retry queue.
     if (*media_q && !media_ack) media_ack=media_result(ab_bt_media_poll());
@@ -323,6 +370,7 @@ void ab_dp_tick(int64_t now,unsigned seconds)
     if (waiting) return;
     const char *result=NULL;
     char q[9]={0};
+    int page=-1;
     bool ready=atomic_exchange(&scanned,false),remember=true;
     if (*media_q) {
         if (!media_ack) return;
@@ -345,17 +393,26 @@ void ab_dp_tick(int64_t now,unsigned seconds)
             strcpy(q,id);
             if (strcmp(q,scan_q)) {
                 for (unsigned k=0;k<16;k++) if (!strcmp(recent[k].q,q)) {
-                    result=recent[k].result; remember=false; break;
+                    result=recent[k].result; page=recent[k].page; remember=false; break;
                 }
-                if (!result) result=dispatch(obj,q);
+                const char *op=field(obj,"op");
+                if (!result && op && !strcmp(op,"history")) {
+                    cJSON *v=cJSON_GetObjectItemCaseSensitive(obj,"page");
+                    result="invalid";
+                    if (cJSON_IsNumber(v) && v->valueint>=0 && v->valueint<6 &&
+                        v->valuedouble==v->valueint) {
+                        page=v->valueint;
+                        result="ok";
+                    }
+                } else if (!result) result=dispatch(obj,q);
             }
         }
         cJSON_Delete(obj);
     }
     bool force=atomic_exchange(&refresh,false);
     if (result || force || now>=update_at) {
-        snapshot(seconds,force,ready);
+        snapshot(now,seconds,force,ready);
         update_at=now+1000;
     }
-    if (result) acknowledge(q,result,remember);
+    if (result) acknowledge(q,result,remember,page);
 }

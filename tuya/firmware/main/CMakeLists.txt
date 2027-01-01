@@ -1,5 +1,5 @@
 set(audio "${CMAKE_CURRENT_LIST_DIR}/../../../standalone/main")
-set(files main.c settings.c controls.c oled.c status_led.c buffer.c source.c raop.c panel.c bt_devices.c)
+set(files main.c analytics.c settings.c controls.c oled.c status_led.c buffer.c source.c raop.c panel.c bt_devices.c)
 list(TRANSFORM files PREPEND "${audio}/")
 idf_component_register(SRCS ${files} cloud.c dp.c
     INCLUDE_DIRS "." "${audio}"
@@ -21,3 +21,5 @@ foreach(lib IN LISTS TUYAOPEN_CORE_LIBS)
   endif()
 endforeach()
 target_link_libraries(${COMPONENT_LIB} PRIVATE ${group} "$<TARGET_FILE:tuyaopen-port>" "-Wl,--end-group")
+# Keep the per-packet DSP and RTP path fast even on size-optimized builds.
+set_source_files_properties("${audio}/raop.c" "${audio}/buffer.c" PROPERTIES COMPILE_OPTIONS "-O2")

@@ -1,4 +1,4 @@
-// Generate the tutorial images via firmware screen_lines + screen_pixels.
+// Generate the tutorial images via firmware screen_render.
 // Run node tuya/tools/screens.cjs --write after changing the UI or glyphs.
 const { execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -11,7 +11,7 @@ const exe = '.work/tuya/screens';
 execFileSync('cc',['-std=c11','-Wall','-Wextra','-Werror','-DAIRBRIDGE_TUYA','-Istandalone/main',
   'standalone/main/controls.c','tuya/tests/screens.c','-o',exe]);
 const data = execFileSync(exe);
-const labels = ['setup','online','rejoin','license','ready','pairing','connected','streaming'];
+const labels = ['setup','online','rejoin','license','ready','pairing','connected','streaming','qos','session','delay'];
 assert.equal(data.length,labels.length*1024);
 function int(v) {const a=Buffer.alloc(4);a.writeUInt32BE(v);return a;}
 function block(type,data) {
@@ -40,4 +40,4 @@ labels.forEach((key,i)=>{
   const png = fs.readFileSync(file);
   assert(zlib.inflateSync(png.subarray(41,41+png.readUInt32BE(33))).equals(bytes),'Stale OLED example '+file);
 });
-console.log('8 OLED guide images match the Tuya framebuffer.');
+console.log(labels.length+' OLED guide images match the Tuya framebuffer.');

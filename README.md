@@ -1,81 +1,77 @@
 # AirBridge AB-04
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md)　/　[Setup](docs/setup.md) · [Audio tests](docs/audio.md) · [Build kit](production/) · [Development](docs/development.md)
 
-Play music from a phone on one or two HomePods, even if the phone has no AirPlay support. Pair it with AirBridge like a Bluetooth speaker. A single ESP32 receives Bluetooth Classic audio (A2DP) and streams it over Wi-Fi to compatible AirPlay receivers. Once configured, the bridge runs without a computer.
+**Play Bluetooth audio on one or two AirPlay speakers.** Pair an Android phone, tablet or laptop with AirBridge like a Bluetooth speaker. The ESP32 receives the audio over Bluetooth Classic and sends it over your home Wi-Fi. Once configured, it runs on USB power without a computer.
 
-[Build your first bridge](docs/setup.md) · [Preview the controls](#explore-the-controls) · [Audio measurements](docs/audio.md) · [Build kit](production/) · [Rebuild from source](hardware/BUILD.md)
+![AB-04 design render showing the OLED, red control button, USB-C port and antenna](docs/images/hardware/front-1.png)
 
-![CAD render of AirBridge AB-04 with a USB-C port, OLED display, pairing button and external antenna](docs/images/hardware/front-1.png)
-
-## Choose your firmware
-
-Both builds use the same audio path. Choose **Standalone** for a local web interface or **Tuya** for device management in the Tuya Smart app.
-
-| | [Standalone](standalone/) | [Tuya](tuya/) |
+| Source | Bridge | Output |
 |---|---|---|
-| Wi-Fi setup | Temporary hotspot and browser | Bluetooth LE onboarding in Tuya Smart |
-| Controls | Local web page with a four-character code | AirBridge Audio MiniApp, phone priority, auto-reconnect and playback controls |
-| Speakers | One stereo target or separate left and right targets | Same options, with a visual speaker picker |
-| Build | ESP-IDF 6.0.1 | ESP-IDF 5.4 and TuyaOpen Core, Node.js 22 for the panel |
-| Credentials | No cloud account required | Tuya product, linked panel and a unique license per board |
+| Bluetooth Classic · A2DP | ESP32-WROVER-IE · PCM buffer | One stereo AirPlay receiver |
+| Same input | Separate left and right audio with a shared clock | Two independently selected receivers |
 
-**Start with a bare board.** The prototype uses a Waveshare ESP32-DEV-KIT-WROVER-IE (N16R8). Use an original ESP32 with Bluetooth Classic and PSRAM. The ESP32-S3 lacks Classic Bluetooth. Connect the 2.4 GHz antenna before powering the external-antenna board. The display and button board are optional for the first test.
+## Start with a bare board
 
-## First playback
+The prototype uses a **Waveshare ESP32-DEV-KIT-WROVER-IE, N16R8**. Connect its 2.4 GHz antenna before power-up. You need Bluetooth Classic and PSRAM, so the ESP32-S3 is unsuitable. You can test with BOOT alone, then add the display and buttons later.
 
-1. **[Flash one build and join Wi-Fi](docs/setup.md).** Connect the ESP32 to a 2.4 GHz network that lets it reach the speakers. In the Tuya build, look for **AB04** during onboarding. Once added, open **AirBridge** from the app home screen.
-2. **Test the speaker first.** Save one speaker, lower its volume, pause your phone and double-tap **BOOT / IO0**. Standalone plays a six-second test tone. Tuya plays alternating left and right voice cues. Both tests work without a paired phone.
-3. **Pair your phone.** With no phone connected, tap **BOOT** once. Select **AirBridge** in the phone’s Bluetooth settings within 120 seconds, then start playback.
-4. **Add a second speaker.** Pause playback, select two distinct targets, assign L and R, and save. Run the channel test from the web page or MiniApp. You should hear left, right, left, right. Swap channels if they are reversed.
+| Choose a build | [Standalone](docs/setup.md#standalone) | [Tuya firmware 0.4.0](docs/setup.md#tuya) |
+|---|---|---|
+| Setup | Temporary hotspot and four-character web code | BLE onboarding in Tuya Smart |
+| Controls | Browser on the local network | AirBridge Audio MiniApp 0.4.2 |
+| Requirements | ESP-IDF 6.0.1, no account | ESP-IDF 5.4, TuyaOpen Core, linked product and one license per board |
+| Audio | Single stereo or dual mono, channel test and swap | Same audio path plus phone management and session history |
 
-> To reboot, use **EN / RESET**. Holding BOOT for five seconds and releasing it in Tuya audio mode requests a cloud unbind and clears the Wi-Fi configuration.
+1. [Build and flash one variant](docs/setup.md). Keep the board and speakers on the same trusted LAN. The receivers must allow classic AirPlay over UDP without a password.
+2. **Turn down both speakers.** AirBridge forwards Bluetooth audio at unity gain. Select one receiver or assign two different receivers to L and R. Save and run the six-second channel test.
+3. Open pairing, then select **AirBridge** as your Bluetooth media output within two minutes. [If playback is silent](docs/audio.md#diagnose-a-dropout), check the phone connection and the speaker path separately.
 
-## Explore the controls
+## AirBridge Audio
 
-![AirBridge Audio offline demo showing dual speakers, right-channel selection and the illustrated device guide](docs/images/panel.png)
+![Offline MiniApp preview with speaker routing, receiver selection and the device guide](docs/images/panel.png)
 
-Download the repository and open [tuya/panel/preview.html](tuya/panel/preview.html) in a browser. The self-contained demo uses simulated devices and plays no audio. The current UI is in Simplified Chinese. Tap **L** or **R** to choose a speaker, **保存音箱** to save, **声道测试** to test the channels, or the book icon for the device guide.
+| In the MiniApp | What you can do |
+|---|---|
+| Bluetooth | Remember up to eight phones, choose a preferred phone, switch sources, forget a phone or disable automatic reconnection. One source plays at a time. |
+| Speakers | Tap L or R to discover receivers. Save the pair, swap channels or play the voice test. |
+| Playback | Play, pause and skip tracks on AVRCP-capable phones. Stopping the bridge stream can leave the phone playing. |
+| Guide | Tap the device illustration to find the controls, check LED patterns and walk through onboarding. |
 
-The MiniApp manages up to eight paired phones, with one active audio source. Playback controls require AVRCP support on the connected phone. **Pause** sends a command to the phone. **Stop forwarding** ends the speaker stream and can leave the phone playing.
+**Try it offline.** Run `make preview` with Node.js 22 and npm, then open `tuya/panel/preview.html`. The Chinese-language demo uses simulated devices and plays no sound. [English walkthrough](docs/setup.md#choose-speakers-and-play-audio) · [Illustrated user guide](tuya/GUIDE.md) · [Panel source](tuya/panel/)
 
-## What we tested
+## Reading the audio charts
 
-- **One HomePod.** In a 93.3-second standalone run, the ESP32 sent 11,692 audio packets with no final send failures. This measures the sender. See the [two test runs and buffer trace](docs/audio.md) for conditions and limits.
-- **Two HomePods.** A listening test confirmed separate left and right output. AirBridge opens two classic AirPlay (RAOP) sessions with shared timestamps. Each speaker buffers independently. The acoustic offset is unmeasured, and native AirPlay 2 group synchronization is unsupported.
-- **Tuya 0.2.0.** The prototype completed BLE onboarding, activation, restart recovery and MQTT connection. The cloud received data points 103–114. Paired phone and speaker records survived the firmware migration. The published panel opened in the mobile app.
-- **Still to test.** A real phone command and acknowledgment over DP 101–102, extended dual-speaker playback with cloud controls active, and radio performance inside the assembled enclosure.
+![Simulated bitrate and input buffer. The eighth visible sample has a high bitrate but only 125 ms of audio left.](docs/images/quality.svg)
 
-The audio queue targets 1.2 seconds of prebuffering. Total playback latency also depends on session setup and speaker buffering. Use a trusted LAN because the RAOP audio stream is unencrypted. Audio stays local. Tuya receives device status and phone and speaker display names.
+In this **simulated session**, the eighth bar reads **1,590 kbps** and the buffer falls to **125 ms**. The output rate is above average, yet a short pause in Bluetooth input could exhaust the queue. Tap **模拟趋势** in the demo to inspect these samples.
+
+- **Overview** groups original packets by how late the ESP32 handed them to its local socket. The 8 ms line marks the start of the orange range. Red begins at 16 ms. This measures sender timing only. It cannot tell when the speaker played the packet.
+- **Trends** show bitrate, buffer, Wi-Fi signal and send failures. The bitrate line is the sample mean. Red failure bars flag increases since the preceding sample.
+- **History** retrieves up to 12 completed sessions from device RAM since boot. The board counts locally and sends summaries every five minutes during playback, on stop and on request.
+
+[How the measurements work](docs/audio.md#packet-delay-distribution) · [DP 101–114](tuya/PROTOCOL.md) · [Chart data source](tools/chart.cjs)
+
+## On the device
+
+| Playback | QoS | Send delay |
+|:---:|:---:|:---:|
+| ![Playback screen](tuya/panel/src/art/oled_streaming.png) | ![Rate and buffer](tuya/panel/src/art/oled_qos.png) | ![Delay histogram](tuya/panel/src/art/oled_delay.png) |
+
+With the OLED attached, tap **BOOT** or the **red button** to move, hold for about a second and release to select, or hold for 2.4 seconds and release to go back. A cyan flash indicates streaming. Double flashes indicate a failed send in red or an input underrun in amber. [Button guide](docs/setup.md#buttons-and-troubleshooting) · [Offline OLED simulator](docs/development.md#offline-previews)
 
 ## Build the enclosure
 
-**[Start with the prototype kit](production/).** The folder contains the BOM, one PCB fabrication ZIP, three print projects and offline assembly guides. Run `python3 tools/production.py` to package it as `outputs/AB04-production.zip` with SHA-256 checksums.
-
-| AB-04 enclosure | HMI-04D display and buttons |
+| AB-04 enclosure | HMI-04D interface board |
 |:---:|:---:|
-| ![Exploded view of the enclosure, OLED, daughterboard and ESP32](docs/images/hardware/open-1.png) | ![Both sides of the HMI-04D board with pin and switch locations](hardware/pcb/LCEDA/proof.png) |
-| [Interactive 3D model](production/assembly/AB04-3D.html) · [Print projects](production/print/) | [PCB order files](production/pcb/) · [Soldering jig](production/assembly/AB04-Solder.html) |
+| ![Exploded design render](docs/images/hardware/open-1.png) | ![PCB front and back](hardware/pcb/LCEDA/proof.png) |
+| [Assembly](docs/hardware.md) · [Print projects](production/print/) | [Gerber and drills](production/pcb/) · [Editable design](hardware/pcb/LCEDA/) |
 
-Start with the [English wiring and assembly guide](docs/hardware.md). Check the [bill of materials](production/BOM.xlsx) and print the [fit coupon](hardware/parts/fit/00-fit-check.stl) before printing the full shell. Verify the OLED window and USB-C clearance. Use the jig to hold the boards **6 mm apart** when soldering the two rows of 19 pins. The pictures are design renders. Download HTML files to view them locally.
+Start with the [BOM](production/BOM.xlsx) and [fit coupon](hardware/parts/fit/00-fit-check.stl). Check the display window, USB plug and antenna flange before printing the full case. Run `make production` for the [prototype kit](production/) with assembly guides and SHA-256 checksums. Mechanical fit and radio performance in the closed case still need verification.
 
-[Individual parts](hardware/parts/) · [Editable PCB](hardware/pcb/LCEDA/) · [Rebuild and verify](hardware/BUILD.md) · [Detailed assembly in Chinese](hardware/README.md)
+## Compatibility and privacy
 
-## Develop and test
+Two HomePods played separate left and right prompts in listening tests. AirBridge opens two classic RAOP sessions and [primes both receivers before playback](docs/audio.md#stereo-startup-in-033). Each buffers independently. Acoustic offset is unmeasured and native AirPlay 2 group sync is unsupported.
 
-Run these commands from the repository root with Python 3, Git, a C compiler, Node.js 22 and npm. The audio tests use loopback networking. No board or physical speaker is required.
+Audio stays on the LAN and the RAOP stream is unencrypted. Tuya receives status, statistics and phone and speaker display names. Keep credentials off GitHub. [Test results and limits](docs/audio.md) · [Source map and build commands](docs/development.md)
 
-```sh
-python3 -m unittest -v standalone.tests.test_direct
-sh tuya/tools/bootstrap.sh
-(cd tuya/panel && npm ci --ignore-scripts && npm run check)
-sh tuya/tools/test.sh
-```
-
-| Follow a signal | Source |
-|---|---|
-| Audio | [A2DP input](standalone/main/source.c) → [PCM queue](standalone/main/buffer.c) → [RAOP sender](standalone/main/raop.c) |
-| Panel controls | [Ray UI](tuya/panel/src/pages/home/) → [14 data points](tuya/dps.json) → [firmware dispatcher](tuya/firmware/main/dp.c) |
-| Provisioning | [USB license writer](tuya/tools/provision.py) → [BLE adapter](tuya/firmware/port/ab_ble.c) → [TuyaOpen client](tuya/firmware/main/cloud.c) |
-
-AirBridge is an independent prototype. No Apple endorsement or MFi certification is claimed. See [third-party notices](standalone/NOTICE), the [font license](standalone/OFL-1.1.txt) and [offline demo licenses](tuya/panel/notices/).
+Independent prototype. No Apple endorsement or MFi certification is claimed. [Notices](standalone/NOTICE) · [Font license](standalone/OFL-1.1.txt) · [Demo licenses](tuya/panel/notices/)

@@ -10,6 +10,7 @@
 #include "esp_idf_version.h"
 
 #include "buffer.h"
+#include "sbc_format.h"
 #ifdef AIRBRIDGE_TUYA
 #include "bt_devices.h"
 #endif
@@ -34,11 +35,10 @@ static void a2dp(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *p)
     } else if (event == ESP_A2D_AUDIO_CFG_EVT) {
         esp_a2d_mcc_t *m = &p->audio_cfg.mcc;
 #if ESP_IDF_VERSION_MAJOR < 6
-        uint8_t f = m->cie.sbc[0];
-        bool mono = (f & 1) != 0;
-        unsigned hz = m->type != ESP_A2D_MCT_SBC ? 0 :
-             (f & 0x10) ? 48000 : (f & 0x20) ? 44100 :
-             (f & 0x40) ? 32000 : 16000;
+        uint8_t cie = m->type == ESP_A2D_MCT_SBC ? m->cie.sbc[0] : 0;
+        sbc_format fmt = sbc_from_cie(cie);
+        unsigned hz = fmt.hz;
+        bool mono = fmt.mono;
 #else
         uint8_t f = m->cie.sbc_info.samp_freq;
         bool mono = (m->cie.sbc_info.ch_mode & ESP_A2D_SBC_CIE_CH_MODE_MONO) != 0;
@@ -48,7 +48,11 @@ static void a2dp(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *p)
              (f & ESP_A2D_SBC_CIE_SF_32K) ? 32000 : 16000;
 #endif
         buffer_format(hz, mono);
+#if ESP_IDF_VERSION_MAJOR < 6
+        printf("A2DP input: %u Hz %s SBC=0x%02X\n", hz, mono ? "mono" : "stereo", (unsigned)cie);
+#else
         printf("A2DP input: %u Hz %s\n", hz, mono ? "mono" : "stereo");
+#endif
         revision++;
     } else if (event == ESP_A2D_AUDIO_STATE_EVT) {
         bool start = p->audio_stat.state == ESP_A2D_AUDIO_STATE_STARTED;

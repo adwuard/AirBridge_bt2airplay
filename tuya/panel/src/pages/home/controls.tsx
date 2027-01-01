@@ -20,10 +20,11 @@ export function Button({ label, tap, icon, disabled, variant = '', hiddenLabel, 
   </View>;
 }
 
-export function Heading({ title, back }: { title: string; back: () => void }) {
+export function Heading({ title, back, children }: { title: string; back: () => void; children?: React.ReactNode }) {
   return <View className="row heading">
     <Button label="返回" icon="back" hiddenLabel variant="circle" tap={back} />
-    <Text className="sectionTitle">{title}</Text>
+    <Text className="sectionTitle expand">{title}</Text>
+    {children}
   </View>;
 }
 

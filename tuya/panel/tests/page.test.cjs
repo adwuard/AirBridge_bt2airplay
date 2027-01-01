@@ -104,11 +104,16 @@ test('hardware guide works unbound without commands and covers all six parts and
     assert.equal(p.app.root.find(n=>n.type==='div' && n.props.className==='press btn tag chosen').props['aria-label'],part);
   }
   p.click('认识设备');
-  for(const title of ['涂鸦配网与换网','连接蓝牙手机','设置 AirPlay 音箱','屏幕、按键与灯色','常见问题']) {
+  for(const title of ['涂鸦配网与换网','连接蓝牙手机','设置 AirPlay 音箱','屏幕、按键与灯色','读懂音频质量','常见问题']) {
     p.click('下一节');assert.ok(p.text().includes(title));
     if(title==='涂鸦配网与换网') {
       p.click('切换屏幕示例');assert.match(p.text(),/示例地址/);
       p.click('未授权');assert.match(p.text(),/重启无法解决/);
+    }
+    if(title==='读懂音频质量') {
+      p.click('统计');assert.match(p.text(),/3200 包/);
+      p.click('分布');assert.match(p.text(),/图中的 8 MS 是档位上限/);
+      p.click('切换屏幕示例');assert.match(p.text(),/LOSS/);
     }
     if(title==='屏幕、按键与灯色') {
       p.click('配对');assert.match(p.text(),/倒计时结束前/);
@@ -117,6 +122,13 @@ test('hardware guide works unbound without commands and covers all six parts and
   }
   p.click('返回目录');p.click('返回');assert.match(p.text(),/未绑定/);
   assert.equal(p.commands.length,0);
+});
+test('QoS tutorial opens the quality panel without a DP request', t => {
+  const p=mount(t);
+  const count=p.commands.length;
+  p.click('使用指南');p.click('读懂音频质量');p.click('查看音频质量');
+  assert.match(p.text(),/趋势/);assert.match(p.text(),/历史/);
+  assert.equal(p.commands.length,count);
 });
 test('saved selection survives failures and drafts clear after losing the device', t=>{
   const p=mount(t);
@@ -128,5 +140,216 @@ test('saved selection survives failures and drafts clear after losing the device
   assert.equal(p.has('sheet'),1);
   act(()=>{p.kit.simulation.disconnect();});
   assert.equal(p.has('sheet'),0);assert.equal(p.has('speaker'),0);
-  p.click('使用指南');p.click('红键');assert.match(p.text(),/按住 5 秒/);
+  p.click('使用指南');p.click('红键');assert.match(p.text(),/0\.8 秒/);
+});
+
+test('quality page shows configured vs active channels, codec, session totals and explicit refresh only', t => {
+  const p = mount(t);
+  p.click('音频质量');
+  assert.match(p.text(),/等待播放/);
+  assert.match(p.text(),/我的 iPhone.*客厅窗边.*左声道.*已配置.*客厅书架.*右声道.*已配置/);
+  assert.match(p.text(),/OLED.*网络/);
+  assert.doesNotMatch(p.text(),/发送中|kbps|ALAC|L16|0A0000000001/);
+  assert.equal(p.commands.length,1);
+  act(()=>{p.kit.simulation.play();});
+  assert.match(p.text(),/传输平稳.*本次同步区间.*每 5 分钟上报.*结束时补报一次/);
+  assert.match(p.text(),/SBC · 48 kHz.*发送中.*发送中/);
+  assert.match(p.text(),/ALAC.*双路总净码率.*1376 kbps.*1184 ms/);
+  p.click('展开传输统计');
+  assert.match(p.text(),/3520 包.*请求补发.*6 包.*成功补发.*5 包.*最大迟发.*9 ms/);
+  p.click('收起传输统计');
+  assert.equal(p.commands.length,1);
+  p.click('刷新');p.click('刷新');
+  assert.equal(p.commands.length,2);
+  p.run();
+  p.click('查看右声道音箱');
+  assert.match(p.text(),/先暂停/);
+  p.click('关闭');p.click('音频质量');
+  act(()=>{p.kit.simulation.disconnect();});
+  assert.match(p.text(),/设备已离线/);
+  assert.doesNotMatch(p.text(),/iPhone|ALAC|客厅/);
+  act(()=>{p.kit.simulation.disconnect();});p.run();
+  p.click('管理蓝牙手机');assert.match(p.text(),/自动回连/);
+});
+
+test('quality flags locate simultaneous faults and clear separately from old session totals', t => {
+  let push;
+  const p = mount(t, kit=>{
+    const listen = kit.device.onDpDataChange;
+    kit.device.onDpDataChange = handler => listen(event=>{
+      const state = JSON.parse(event.dps[103]);
+      push = update=>act(()=>{handler({deviceId:event.deviceId,dps:{103:JSON.stringify({...state,...update})}});});
+      handler(event);
+    });
+  });
+  p.click('播放');p.run();
+  const sample = flags=>({q:[2,44100,1200,95,3000,7,4,1,26,flags],lost:2,x:undefined});
+  push(sample(2));assert.match(p.text(),/输入欠载/);
+  p.click('音频质量');
+  assert.match(p.text(),/手机靠近.*SBC · 44.1 kHz/);
+  push(sample(1));assert.match(p.text(),/发送丢包.*移近路由器/);
+  push(sample(4));assert.match(p.text(),/音箱请求补发.*Wi-Fi 覆盖/);
+  push(sample(7));assert.match(p.text(),/输入与输出波动.*手机靠近.*移近路由器.*Wi-Fi 覆盖/);
+  push(sample(0));assert.match(p.text(),/传输平稳/);
+  p.click('展开传输统计');assert.match(p.text(),/未发出.*2 包/);
+  push({...sample(0),rssi:-81});assert.match(p.text(),/Wi-Fi 信号弱/);
+  push({q:undefined,lost:3});assert.match(p.text(),/基础状态.*原包未发出.*3 包/);
+  assert.doesNotMatch(p.text(),/ALAC|kbps|平稳|本次同步区间/);
+  push({audio:'error',code:-3});assert.match(p.text(),/播放异常.*错误码 -3/);
+  push({audio:'idle',bt:'connected',right:''});assert.match(p.text(),/单音箱.*双声道.*已配置/);
+  assert.doesNotMatch(p.text(),/右声道|发送中|传输平稳/);
+  assert.equal(p.commands.length,2);
+});
+
+test('channel test uses the local source, quality never claims live Bluetooth input', t => {
+  const p = mount(t);
+  p.click('声道测试');p.ok(true);p.run();p.click('音频质量');
+  assert.match(p.text(),/声道测试.*测试时停用.*本机测试音.*L16/);
+  assert.doesNotMatch(p.text(),/SBC ·/);
+  p.run();assert.match(p.text(),/已配置/);
+  p.click('返回');assert.match(p.text(),/AirBridge/);
+});
+
+// Inject numeric wire samples through the same observer as real reports.
+// Use a known pattern so a fabricated chart or a stale session fails the test.
+function qualityPanel(t) {
+  let emit;
+  const p=mount(t,kit=>{
+    const listen=kit.device.onDpDataChange;
+    kit.device.onDpDataChange=handler=>listen(event=>{
+      const state=JSON.parse(event.dps[103]);
+      emit=update=>act(()=>handler({deviceId:event.deviceId,
+        dps:{103:JSON.stringify({...state,bt:'playing',audio:'streaming',...update})}}));
+      handler(event);
+    });
+  });
+  const report=({seconds=0,sent=980,lost=20,rssi=-63,kbps=1220,buffer=930,
+    minBuffer=0,dual=true,buckets=[70,20,6,2,1,1],id=73,ended=false}={})=>{
+    const x=Buffer.alloc(36);
+    x[0]=0x20 | (dual?1:0) | (buckets.length?2:0) | (ended?4:0);
+    x.writeUInt32BE(id,1);x.writeUIntBE(seconds,5,3);
+    [932,4,1,2,3,7,1155,minBuffer].forEach((v,i)=>x.writeUInt16BE(v,8+2*i));
+    buckets.forEach((n,i)=>x.writeUInt16BE(Math.round(n*65535/100),24+2*i));
+    emit({rssi,lost,q:[dual?2:1,44100,kbps,buffer,sent,5,4,1,15,0],x:x.toString('base64url'),
+      ...(dual?{}:{right:''}),...(ended?{bt:'connected',audio:'idle'}:{})});
+  };
+  p.click('音频质量');
+  return {...p,report};
+}
+
+test('six lateness buckets are selectable, cover the upper tail and show approximate P95', t=>{
+  const p=qualityPanel(t);
+  p.report();
+  assert.equal(p.has('band'),6);
+  assert.equal(p.has('lateBand'),3);
+  assert.equal(p.has('rule'),5);
+  assert.match(p.text(),/原包迟发分布.*P95 约在 4–8 ms 档.*≥8 ms 约占 4%/);
+  assert.match(p.text(),/无法推算网络往返时间或音箱出声延迟/);
+  assert.doesNotMatch(p.text(),/频谱|频段|最近 5 秒|时间轴/);
+  const heights=()=>p.app.root.findAll(n=>n.type==='div' && n.props.className==='column').map(n=>n.props.style.height);
+  assert.ok(Math.abs(parseFloat(heights()[0])-70)<.01);
+  p.click('迟发 0–2 ms，约 70%');assert.match(p.text(),/迟发 0–2 ms.*约占 70%/);
+  p.click('迟发 ≥32 ms，约 1%');assert.match(p.text(),/迟发 ≥32 ms.*约占 1%/);
+  p.click('展开传输统计');
+  assert.match(p.text(),/发送失败率.*2\.00%.*平均净码率.*1155 kbps.*最低缓冲.*0 ms/);
+  assert.match(p.text(),/双路最大发包间隔.*9\.32 ms.*7\.98 ms.*3 对.*仅一侧发出.*2 对/);
+  assert.match(p.text(),/无法据此判断音箱的出声时间差/);
+  p.report({seconds:300,buckets:[100,0,0,0,0,0],minBuffer:65535});
+  assert.match(p.text(),/最低缓冲\|—/);assert.equal(heights()[5],'0%');
+  p.report({id:74,buckets:[],dual:false,sent:0,lost:0});
+  assert.equal(p.has('band'),0);assert.match(p.text(),/暂无成功原包.*发送失败率\|—/);
+  assert.doesNotMatch(p.text(),/双路最大发包间隔|7\.98 ms/);
+  assert.equal(p.commands.length,1);
+});
+
+test('trend keeps the measured window, gaps and unknown RSSI separate from genuine zero',t=>{
+  const p=qualityPanel(t);
+  p.click('趋势');assert.match(p.text(),/暂无趋势数据/);
+  for(let i=0;i<12;i++) p.report({seconds:i*300,kbps:1000+i,lost:0});
+  p.report({seconds:3900,kbps:1321,rssi:0,buffer:0,lost:1});
+  assert.equal(p.has('sample'),12);assert.equal(p.has('sampleGap'),1);
+  assert.match(p.text(),/13 个采样点.*1321 kbps/);
+  p.click('55:00，1011 kbps');assert.match(p.text(),/输出净码率.*55:00.*1011 kbps/);
+  p.click('丢包');assert.match(p.text(),/累计未发出的原包.*0 包/);
+  p.click('1:05:00，1 包');p.click('缓冲');assert.match(p.text(),/输入缓冲.*0 ms/);
+  p.click('RSSI');assert.match(p.text(),/未采到/);assert.doesNotMatch(p.text(),/0 dBm/);
+  assert.equal(p.app.root.findAllByType('span').filter(n=>n.props.className==='sampleMissing').length,1);
+  p.click('较早');assert.equal(p.has('sample'),1);assert.match(p.text(),/-63 dBm/);
+  p.click('较新');p.click('码率');assert.match(p.text(),/1321 kbps/);
+  act(()=>{p.kit.simulation.disconnect();});
+  assert.match(p.text(),/设备已离线.*1321 kbps/);assert.doesNotMatch(p.text(),/本次转发/);
+  p.click('概览');assert.match(p.text(),/设备已离线/);assert.equal(p.has('band'),0);
+  p.click('历史');p.click('同步设备记录');assert.equal(p.commands.length,1);
+  p.click('查看记录 1');assert.match(p.text(),/本机 · .*原包迟发分布.*1321 kbps/);
+});
+
+test('chart thresholds, stable tick spacing, wide labels and new losses',t=>{
+  const p=qualityPanel(t);
+  p.report({seconds:0,lost:0,kbps:1000,buffer:600,rssi:-74});
+  p.report({seconds:300,lost:1,kbps:1500,buffer:300,rssi:-75});
+  p.report({seconds:600,lost:1,kbps:2000,buffer:299,rssi:-85});
+  assert.equal(p.has('delayDivider'),1);
+  p.click('趋势');
+  const ticks=()=>p.app.root.findAll(n=>n.type==='span' && n.props.className==='tickLabel').map(n=>n.children.join(''));
+  assert.deepEqual(ticks(),['2000','1500','1000','500','0']);
+  assert.match(p.text(),/采样均值 1500 kbps/);
+  assert.equal(p.has('referenceLine'),1);
+  p.click('缓冲');
+  assert.equal(p.has('watch'),1);assert.equal(p.has('severe'),1);
+  assert.equal(p.has('referenceLine'),2);assert.match(p.text(),/缓冲偏低/);
+  p.click('RSSI');assert.equal(p.has('watch'),1);assert.equal(p.has('severe'),1);
+  assert.match(p.text(),/信号很弱/);
+  p.click('丢包');assert.equal(p.has('severe'),1);assert.match(p.text(),/新增 0 包/);
+  p.click('05:00，1 包');assert.match(p.text(),/新增 1 包/);
+  p.click('码率');
+  for(let i=3;i<15;i++) p.report({seconds:i*300,kbps:98765,lost:1});
+  const large=ticks();
+  assert.equal(new Set(large).size,5);assert.ok(large.every(s=>s.length<=6));
+  p.click('较早');assert.deepEqual(ticks(),large);
+  assert.equal(p.commands.length,1);
+});
+
+test('history keeps the latest cumulative distribution and clears local records only after confirmation',t=>{
+  const p=qualityPanel(t);
+  p.report({buckets:[100,0,0,0,0,0]});p.report({buckets:[10,0,0,0,0,90],seconds:300,sent:9800});
+  assert.equal(p.has('band'),6);
+  p.click('迟发 ≥32 ms，约 90%');assert.match(p.text(),/约占 90%/);
+  p.click('历史');p.click('查看记录 1');
+  assert.match(p.text(),/本机 · .*原包迟发分布.*P95 约在 ≥32 ms 档.*约占 90%/);
+  assert.equal(p.has('sample'),2);
+  p.click('清空本机');p.ok(false);assert.equal(p.has('sessionHeader'),1);
+  p.click('清空本机');p.ok(true);assert.match(p.text(),/暂无转发记录/);
+  assert.equal(p.has('sessionHeader'),0);assert.equal(p.commands.length,1);
+  p.click('趋势');assert.match(p.text(),/暂无趋势数据/);
+});
+
+test('device history is fetched explicitly by page and never synthesizes sample points',t=>{
+  const p=mount(t);
+  p.click('音频质量');p.click('历史');
+  assert.match(p.text(),/暂无转发记录/);assert.equal(p.commands.length,1);
+  p.click('同步设备记录');p.click('同步中');
+  assert.equal(p.commands.length,2);assert.equal(p.last().op,'history');assert.equal(p.last().page,0);
+  p.run();assert.equal(p.has('sessionHeader'),2);
+  p.click('查看记录 1');assert.match(p.text(),/设备回填.*原包迟发分布.*没有逐次采样.*平均净码率/);
+  assert.equal(p.has('band'),6);assert.equal(p.has('sample'),0);
+  p.click('读取更早记录');assert.equal(p.last().page,1);p.run();
+  assert.equal(p.has('sessionHeader'),4);
+  p.click('读取更早记录');assert.equal(p.last().page,2);p.run();
+  assert.equal(p.has('sessionHeader'),5);assert.doesNotMatch(p.text(),/读取更早记录/);
+  p.click('清空本机');p.ok(true);assert.equal(p.has('sessionHeader'),0);
+  p.click('同步设备记录');p.run();assert.equal(p.has('sessionHeader'),2);
+});
+
+test('final summary updates the histogram without creating a new trend reading',t=>{
+  const p=qualityPanel(t);
+  p.report({seconds:30});
+  p.report({seconds:340,sent:78000});
+  p.report({seconds:651,sent:144000});
+  p.report({seconds:661,sent:147000,buckets:[80,10,4,6,0,0],ended:true});
+  assert.equal(p.has('band'),0);
+  p.click('历史');p.click('查看记录 1');
+  assert.match(p.text(),/全程累计 · 11:01.*P95 约在 8–16 ms 档/);
+  assert.equal(p.has('sample'),3);
+  assert.equal(p.has('sampleGap'),1);
+  assert.equal(p.commands.length,1);
 });

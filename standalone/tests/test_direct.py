@@ -4,6 +4,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
 import math
+import os
+import random
 import re
 import select
 import shutil
@@ -18,6 +20,26 @@ import unittest
 PROJECT = Path(__file__).resolve().parents[1]
 CLIP = PROJECT / "main/tone.raw"
 ADDRESS = "127.0.0.1"
+
+
+def alac_caf(packets):
+    """Wrap unmodified RTP payloads for independent decoding by FFmpeg."""
+    def chunk(tag, payload):
+        return struct.pack("!4sQ", tag, len(payload)) + payload
+
+    # CAF packet table uses big-endian base-128 lengths. Each UDP payload
+    # under test fits the MTU, so at most two bytes are needed per entry.
+    sizes = bytearray()
+    for packet in packets:
+        if len(packet) >= 128:
+            sizes.append(0x80 | (len(packet) >> 7))
+        sizes.append(len(packet) & 0x7f)
+    desc = struct.pack("!d4s5I", 44100, b"alac", 0, 0, 352, 2, 0)
+    config = struct.pack("!I6BH3I", 352, 0, 16, 40, 10, 14, 2, 255, 0, 0, 44100)
+    cookie = struct.pack("!I8sI4sI", 12, b"frmaalac", 36, b"alac", 0) + config
+    table = struct.pack("!QQII", len(packets), 352 * len(packets), 0, 0) + sizes
+    return (b"caff\0\1\0\0" + chunk(b"desc", desc) + chunk(b"kuki", cookie)
+            + chunk(b"data", bytes(4) + b"".join(packets)) + chunk(b"pakt", table))
 
 
 class DirectInput(unittest.TestCase):
@@ -64,15 +86,23 @@ class DirectTransport(unittest.TestCase):
         cls.sender = Path(tmp.name) / "run"
         cls.fast_sender = Path(tmp.name) / "keepalive"
         cls.fault_sender = Path(tmp.name) / "fault"
+        cls.alac_sender = Path(tmp.name) / "alac"
+        cls.stall_sender = Path(tmp.name) / "pair-stall"
+        cls.sync_sender = Path(tmp.name) / "pair-sync"
         command = ["cc", "-std=c11", "-D_DARWIN_C_SOURCE", "-D_DEFAULT_SOURCE",
                    "-Wall", "-Wextra", "-Werror", "-I", str(PROJECT / "main"),
                    str(PROJECT / "main/raop.c"), str(PROJECT / "tests/host.c")]
         subprocess.run([*command, "-o", str(cls.sender)], check=True)
+        subprocess.run([*command, "-DRAOP_TEST_ALAC", "-o", str(cls.alac_sender)], check=True)
         # Exercise the real I/O loop with shorter OPTIONS and timeout intervals.
         subprocess.run([*command, "-DRAOP_KEEPALIVE_US=1000000", "-DRAOP_RTSP_TIMEOUT_US=800000",
                         "-o", str(cls.fast_sender)], check=True)
         subprocess.run([*command, "-DRAOP_TEST_UDP", "-I", str(PROJECT / "tests"),
                         "-o", str(cls.fault_sender)], check=True)
+        subprocess.run([*command, "-DRAOP_TEST_UDP", "-DRAOP_TEST_PAIR_STALL", "-DRAOP_TEST_ALAC",
+                        "-I", str(PROJECT / "tests"), "-o", str(cls.stall_sender)], check=True)
+        subprocess.run([*command, "-DRAOP_TEST_UDP", "-DRAOP_TEST_PAIR_SYNC",
+                        "-I", str(PROJECT / "tests"), "-o", str(cls.sync_sender)], check=True)
 
     def setUp(self):
         self.stack = ExitStack()
@@ -95,8 +125,20 @@ class DirectTransport(unittest.TestCase):
         command = [str(self.sender), str(self.listener.getsockname()[1]), str(clip), str(stop)]
         if right:
             command.append(str(right.listener.getsockname()[1]))
+        env = os.environ.copy()
+        env.pop("AB_TEST_LIVE", None)
+        env.pop("AB_TEST_PREROLL", None)
+        env.pop("AB_TEST_EXPECT_PREROLL", None)
+        env.pop("AB_TEST_SYNC_TIMEOUT", None)
+        if getattr(self, "sync_timeout", False):
+            env["AB_TEST_SYNC_TIMEOUT"] = "1"
+        if getattr(self, "live", False):
+            env["AB_TEST_LIVE"] = "1"
+        if getattr(self, "preroll", False):
+            env["AB_TEST_PREROLL"] = "1"
+            env["AB_TEST_EXPECT_PREROLL"] = str(self.preroll)
         self.child = self.stack.enter_context(subprocess.Popen(
-            command, stdout=subprocess.PIPE, text=True))
+            command, stdout=subprocess.PIPE, text=True, env=env))
         self.accept_receiver(self)
 
     def accept_receiver(self, peer):
@@ -104,7 +146,12 @@ class DirectTransport(unittest.TestCase):
         peer.sock.settimeout(5)
         peer.reader = self.stack.enter_context(peer.sock.makefile("rb"))
         peer.n = 0
-        self.assertIn(b"a=rtpmap:96 L16/44100/2", self.request("ANNOUNCE", peer)[1])
+        sdp = self.request("ANNOUNCE", peer)[1].splitlines()
+        if self.sender in (self.alac_sender, self.stall_sender):
+            self.assertIn(b"a=rtpmap:96 AppleLossless", sdp)
+            self.assertIn(b"a=fmtp:96 352 0 16 40 10 14 2 255 0 0 44100", sdp)
+        else:
+            self.assertIn(b"a=rtpmap:96 L16/44100/2", sdp)
 
     def request(self, method, peer=None):
         peer = peer or self
@@ -130,27 +177,31 @@ class DirectTransport(unittest.TestCase):
         peer.sock.sendall(wire[:13])
         peer.sock.sendall(wire[13:])
 
-    def configure_receiver(self, peer):
+    def configure_receiver(self, peer, *, probe=True):
         self.respond(peer=peer)
         transport = self.request("SETUP", peer)[0]["transport"]
         peer.tp = int(re.search(r"timing_port=(\d+)", transport)[1])
         peer.cp = int(re.search(r"control_port=(\d+)", transport)[1])
-        # Emulate a speaker which waits for the reply before acknowledging SETUP.
-        req = bytes([128, 210]) + bytes(22) + b"01234567"
-        peer.timing.sendto(req, (ADDRESS, peer.tp))
-        reply = peer.timing.recv(40)
-        self.assertEqual(len(reply), 32)
-        self.assertEqual(reply[1], 211)
-        self.assertEqual(reply[8:16], req[24:])
-        self.assertGreaterEqual(reply[24:], reply[16:24])
+        if probe:
+            # Emulate a speaker which waits for the reply before acknowledging SETUP.
+            req = bytes([128, 210]) + bytes(22) + b"01234567"
+            peer.timing.sendto(req, (ADDRESS, peer.tp))
+            reply = peer.timing.recv(40)
+            self.assertEqual(len(reply), 32)
+            self.assertEqual(reply[1], 211)
+            self.assertEqual(reply[8:16], req[24:])
+            self.assertGreaterEqual(reply[24:], reply[16:24])
         self.respond(peer=peer, headers=(f"Session: {peer.session};timeout=60\r\n"
                                         "Transport: RTP/AVP/UDP;unicast;"
                                         f"server_port={peer.audio.getsockname()[1]};"
                                         f"control_port={peer.control.getsockname()[1]};timing_port=0\r\n"))
 
-    def record(self, peer, status=200):
+    def read_record(self, peer):
         info = self.request("RECORD", peer)[0]["rtp-info"]
         peer.seq, peer.stamp = map(int, re.fullmatch(r"seq=(\d+);rtptime=(\d+)", info).groups())
+
+    def record(self, peer, status=200):
+        self.read_record(peer)
         self.respond(status, peer=peer)
 
     def setup_stream(self, stop=0, clip=CLIP):
@@ -158,13 +209,17 @@ class DirectTransport(unittest.TestCase):
         self.configure_receiver(self)
         self.record(self)
 
-    def setup_pair(self, clip=CLIP, right_status=200):
+    def configure_pair(self, clip, *, right_probe=True):
         right = SimpleNamespace()
         self.prepare_receiver(right, "72")
         self.start(clip=clip, right=right)
         self.configure_receiver(self)
         self.accept_receiver(right)
-        self.configure_receiver(right)
+        self.configure_receiver(right, probe=right_probe)
+        return right
+
+    def setup_pair(self, clip=CLIP, right_status=200):
+        right = self.configure_pair(clip)
         self.record(self)
         self.record(right, right_status)
         self.assertEqual(self.stamp, right.stamp)
@@ -200,8 +255,12 @@ class DirectTransport(unittest.TestCase):
 
     def receive_packet(self, i, peer=None):
         peer = peer or self
-        data = peer.audio.recv(1500)
-        self.assertEqual(len(data), 1420)
+        data = peer.audio.recv(1600)
+        if self.sender in (self.alac_sender, self.stall_sender):
+            self.assertGreater(len(data), 12)
+            self.assertLessEqual(len(data) + 4 + 28, 1500)  # resend header + UDP/IPv4
+        else:
+            self.assertEqual(len(data), 1420)
         seq, stamp = struct.unpack_from("!HI", data, 2)
         self.assertEqual(seq, (peer.seq+i) % 65536)
         self.assertEqual(stamp, (peer.stamp+352*i) % 2**32)
@@ -218,6 +277,100 @@ class DirectTransport(unittest.TestCase):
         self.request("TEARDOWN", right)
         self.assertEqual(self.result(), 403)
         self.assertFalse(select.select([self.audio, right.audio], [], [], 0)[0])
+
+    def pair_sync(self, right, index, origin):
+        sync = self.control.recv(64)
+        self.assertEqual(sync, right.control.recv(64))
+        self.assertEqual(sync[:4], b"\x80\xd4\0\7" if index else b"\x90\xd4\0\7")
+        played, ntp, stamp = struct.unpack("!IQI", sync[4:])
+        self.assertEqual(stamp, (self.stamp + index*352) % 2**32)
+        self.assertEqual(played, (stamp - 22050) % 2**32)
+        if index == 0:
+            return ntp
+        self.assertAlmostEqual((ntp - origin)/2**32, index*352/44100, delta=0.000002)
+        return origin
+
+    def delayed_pair(self, clip, *, right_first, right_probe=True):
+        right = self.configure_pair(clip, right_probe=right_probe)
+        self.stack.callback(self.child.kill)
+        # No receiver has acknowledged yet. Both RECORD requests must already
+        # be in flight and refer to the same first packet.
+        self.read_record(self)
+        self.assertTrue(select.select([right.sock], [], [], 1)[0], "serialized RECORD")
+        self.read_record(right)
+        self.assertEqual((self.seq, self.stamp), (right.seq, right.stamp))
+        first, late = (right, self) if right_first else (self, right)
+        self.respond(peer=first)
+        outputs = [self.audio, right.audio, self.control, right.control]
+        self.assertFalse(select.select(outputs, [], [], 0.08)[0], "started before both RECORD replies")
+        self.respond(peer=late)
+        return right
+
+    def test_pair_concurrent_record_and_one_sided_sync_retries(self):
+        self.sender = self.sync_sender
+        self.live = True
+        tmp = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        clip = tmp / "sync.raw"
+        count = 260
+        clip.write_bytes(b"".join(struct.pack("<hh", i+1, -i-1)*352 for i in range(count)))
+        right = self.delayed_pair(clip, right_first=True)
+        origin = None
+        for i in range(count):
+            for peer, value in ((self, i+1), (right, -i-1)):
+                data = self.receive_packet(i, peer)
+                self.assertEqual(data[:2], b"\x80\x60" if i else b"\x80\xe0")
+                self.assertEqual(data[12:], struct.pack("!hh", value, value)*352)
+            if i in (0, 126, 252):
+                origin = self.pair_sync(right, i, origin)
+        for peer in (self, right):
+            self.request("TEARDOWN", peer)
+        self.assertEqual(self.result(), 0)
+        outputs = [self.audio, right.audio, self.control, right.control]
+        self.assertFalse(select.select(outputs, [], [], 0)[0], "duplicate RTP or sync")
+
+    def test_pair_first_sync_timeout_closes_both_before_pcm(self):
+        self.sender = self.sync_sender
+        self.sync_timeout = True
+        right = self.delayed_pair(CLIP, right_first=False)
+        for peer in (self, right):
+            self.request("TEARDOWN", peer)
+        # The host also checks the retry window, sync counters and zero PCM reads.
+        self.assertEqual(self.result(), -1)
+        controls = select.select([self.control, right.control], [], [], 0)[0]
+        self.assertEqual(len(controls), 1)
+        sync = controls[0].recv(64)
+        self.assertEqual(sync[:4], b"\x90\xd4\0\7")
+        self.assertEqual(struct.unpack_from("!I", sync, 16)[0], self.stamp)
+        outputs = [self.audio, right.audio, self.control, right.control]
+        self.assertFalse(select.select(outputs, [], [], 0)[0], "audio or duplicate first sync")
+
+    def check_pair_preroll(self, *, right_probe, packets):
+        self.live = True
+        self.preroll = packets
+        tmp = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        clip = tmp / "preroll.raw"
+        clip.write_bytes(struct.pack("<hh", 12345, -23456) * (3*352))
+        right = self.delayed_pair(clip, right_first=False, right_probe=right_probe)
+        origin = None
+        for i in range(packets + 3):
+            for peer, value in ((self, 12345), (right, -23456)):
+                data = self.receive_packet(i, peer)
+                self.assertEqual(data[:2], b"\x80\x60" if i else b"\x80\xe0")
+                self.assertEqual(data[12:], bytes(352*4) if i < packets else
+                                 struct.pack("!hh", value, value)*352)
+            if i in (0, 126, 252):
+                origin = self.pair_sync(right, i, origin)
+        for peer in (self, right):
+            self.request("TEARDOWN", peer)
+        self.assertEqual(self.result(), 0)
+        outputs = [self.audio, right.audio, self.control, right.control]
+        self.assertFalse(select.select(outputs, [], [], 0)[0])
+
+    def test_pair_live_preroll_starts_pcm_on_second_sync(self):
+        self.check_pair_preroll(right_probe=True, packets=126)
+
+    def test_pair_live_preroll_without_right_timing_probe_is_bounded(self):
+        self.check_pair_preroll(right_probe=False, packets=252)
 
     def test_pair_channels_clock_and_resends(self):
         # Opposite polarities and an initially silent right channel expose
@@ -281,6 +434,94 @@ class DirectTransport(unittest.TestCase):
             expected[side].byteswap()
             wire = expected[side].tobytes().ljust(len(received[side]), b"\0")
             self.assertEqual(bytes(received[side]), wire)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required to decode captured ALAC")
+    def test_pair_alac_channels_clock_and_resends(self):
+        # Different content on each side, with silence next to high-entropy
+        # PCM. Check unity gain, maximum 17-bit differences and history reuse.
+        self.live = True
+        self.sender = self.alac_sender
+        tmp = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        clip = tmp / "alac-input.raw"
+        rng = random.Random(42)
+        frames = 260 * 352 + 17
+        raw = bytearray()
+        expected = [bytearray(), bytearray()]
+        for i in range(frames):
+            block = (i // 352) % 4
+            samples = (0 if block == 1 else rng.randrange(-32768, 32768),
+                       0 if block == 2 else -30001 + i % 4096)
+            if i < 352:
+                samples = (32767 if i%2 else -32768, (0, 0, -32768, 32767)[i%4])
+            if 4*352 <= i < 5*352:
+                # +32768 after a zero run. The encoder must switch away
+                # from first differences to keep both Rice decoders in sync.
+                j = i - 4*352
+                samples = (-1 if j < 2 else 32767, (-1, 32767)[j] if j < 2 else 0)
+            raw.extend(struct.pack("<hh", *samples))
+            for side, value in enumerate(samples):
+                expected[side].extend(struct.pack("<hh", value, value))
+        clip.write_bytes(raw)
+        peers = (self, self.setup_pair(clip))
+        self.assertEqual(peers[0].seq, peers[1].seq)
+        captured = [[], []]
+        for i in range(math.ceil(frames / 352)):
+            for side, peer in enumerate(peers):
+                packet = self.receive_packet(i, peer)
+                self.assertEqual(packet[:2], b"\x80\x60" if i else b"\x80\xe0")
+                captured[side].append(packet)
+            if i in (0, 126, 252):
+                sync = self.control.recv(64)
+                self.assertEqual(sync, peers[1].control.recv(64))
+                self.assertEqual(sync[:2], b"\x80\xd4" if i else b"\x90\xd4")
+                self.assertEqual(struct.unpack_from("!I", sync, 16)[0], (self.stamp + i*352) % 2**32)
+            if i in (3, 259):
+                for peer in peers:
+                    req = struct.pack("!BBHHH", 128, 213, 1, (peer.seq + i - 3) % 65536, 4)
+                    peer.control.sendto(req, (ADDRESS, peer.cp))
+                for side, peer in enumerate(peers):
+                    batch = captured[side][-4:]
+                    self.assertGreater(len(set(map(len, batch))), 1)
+                    for original in batch:
+                        self.assertEqual(peer.control.recv(1600), b"\x80\xd6\0\1" + original)
+        for peer in peers:
+            self.request("TEARDOWN", peer)
+        self.assertEqual(self.result(), 0)
+        for side, packets in enumerate(captured):
+            caf = tmp / f"speaker-{side}.caf"
+            caf.write_bytes(alac_caf([packet[12:] for packet in packets]))
+            pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-xerror", "-i", str(caf),
+                                           "-f", "s16le", "pipe:1"], timeout=10)
+            self.assertEqual(pcm, expected[side].ljust(len(packets)*352*4, b"\0"))
+
+    def test_pair_alac_recovers_from_85ms_enomem(self):
+        self.live = True
+        self.sender = self.stall_sender
+        tmp = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        clip = tmp / "stall.raw"
+        count = 156
+        clip.write_bytes(struct.pack("<hh", 20000, -24000) * (count * 352))
+        right = self.setup_pair(clip)
+        self.stack.callback(self.child.kill)
+        for i in range(count):
+            left_packet = self.receive_packet(i)
+            right_packet = self.receive_packet(i, right)
+            self.assertEqual(left_packet[:8], right_packet[:8])  # marker, sequence, RTP clock
+            self.assertNotEqual(left_packet[12:], right_packet[12:])
+            if i in (0, 126):
+                sync = self.control.recv(64)
+                self.assertEqual(sync, right.control.recv(64))
+                self.assertEqual(sync[:2], b"\x80\xd4" if i else b"\x90\xd4")
+                _, ntp, stamp = struct.unpack_from("!IQI", sync, 4)
+                self.assertEqual(stamp, (self.stamp + 352*i) % 2**32)
+                if i == 0:
+                    start_ntp = ntp
+                else:
+                    self.assertAlmostEqual((ntp-start_ntp)/2**32, 352*i/44100, delta=0.000002)
+        for peer in (self, right):
+            self.request("TEARDOWN", peer)
+        self.assertEqual(self.result(), 0)
+        self.assertFalse(select.select([self.audio, right.audio], [], [], 0)[0])
 
     def test_udp_congestion_preserves_audio_and_paces_resends(self):
         self.sender = self.fault_sender
@@ -346,6 +587,31 @@ class DirectTransport(unittest.TestCase):
         self.receive_packets(127, 207)
         self.request("TEARDOWN")
         self.assertEqual(self.result(), -1)
+
+    def check_live_l16(self, dual):
+        self.live = True
+        tmp = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        clip = tmp / "live.raw"
+        samples = [(32767, -32768), (-32768, 32767), (1, -1), (0, 0)] * 88
+        clip.write_bytes(b"".join(struct.pack("<hh", *pair) for pair in samples))
+        if dual:
+            peers = (self, self.setup_pair(clip))
+        else:
+            self.setup_stream(clip=clip)
+            peers = (self,)
+        for n, peer in enumerate(peers):
+            received = self.receive_packet(0, peer)[12:]
+            expected = [(s[n], s[n]) if dual else s for s in samples]
+            self.assertEqual(list(struct.iter_unpack("!hh", received)), expected)
+        for peer in peers:
+            self.request("TEARDOWN", peer)
+        self.assertEqual(self.result(), 0)
+
+    def test_live_l16_single_unity(self):
+        self.check_live_l16(False)
+
+    def test_live_l16_pair_unity(self):
+        self.check_live_l16(True)
 
     def test_fade_starts_after_prebuffer_silence(self):
         # Inject silent packets followed by full-scale stereo PCM on loopback only.

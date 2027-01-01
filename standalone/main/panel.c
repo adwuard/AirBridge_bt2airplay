@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "esp_http_server.h"
 #include "esp_system.h"
 #include "mdns.h"
@@ -26,6 +27,23 @@ static nvs_handle_t storage;
 static SemaphoreHandle_t scan_lock;
 extern const char page[] asm("_binary_index_html_start");
 
+// The RAOP "cn" TXT field is a comma-separated list. Match the entire
+// ALAC token and respect the record length even on a malformed reply.
+static bool offers_alac(const mdns_result_t *record)
+{
+    if (!record->txt || !record->txt_value_len) return false;
+    for (size_t i = 0; i < record->txt_count; i++) {
+        const mdns_txt_item_t *txt = &record->txt[i];
+        if (!txt->key || !txt->value || strcasecmp(txt->key, "cn") != 0) continue;
+        size_t len = record->txt_value_len[i];
+        for (size_t j = 0; j < len; j++) {
+            if (txt->value[j] == '1' && (!j || txt->value[j-1] == ',') &&
+                (j+1 == len || txt->value[j+1] == ',')) return true;
+        }
+    }
+    return false;
+}
+
 static int discover(speaker_t *out)
 {
     if (!online || xSemaphoreTake(scan_lock, pdMS_TO_TICKS(3500)) != pdTRUE) return 0;
@@ -45,7 +63,7 @@ static int discover(speaker_t *out)
         if (!ip.addr && r->hostname) mdns_query_a(r->hostname, 600, &ip);
         unsigned head = ntohl(ip.addr) >> 24;
         if (!head || head == 127 || head >= 224) continue;
-        speaker_t s = {.port = r->port};
+        speaker_t s = {.port = r->port, .alac = offers_alac(r)};
         for (int i = 0; i < 12; i++) s.id[i] = toupper((unsigned char)name[i]);
         snprintf(s.ip, sizeof(s.ip), IPSTR, IP2STR(&ip));
         snprintf(s.name, sizeof(s.name), "%.70s", name+13);
@@ -162,7 +180,7 @@ static esp_err_t api(httpd_req_t *r)
                  "rt=%u,%u,%u,%u,%u,%u,%d,%d,%u stereo=%s %s",
                  setup_mode, (int)online, (int)pairing, (int)connected, (int)playing, (int)active,
                  (int)last_result, (unsigned)source_rate(), (unsigned)drops, (unsigned)underflows,
-                 dest.left.id, active ? source_buffer_ms() : 0, TARGET_MS, (int)sending, source_frames(),
+                 dest.left.id, active ? source_buffer_ms() : 0, source_target_ms(), (int)sending, source_frames(),
                  (unsigned)input_level, (unsigned)output_level, (int)previewing, device.uuid,
                  (unsigned)transport.sent, (unsigned)transport.busy, (unsigned)transport.lost,
                  (unsigned)transport.requested, (unsigned)transport.resent, (unsigned)transport.late_ms,

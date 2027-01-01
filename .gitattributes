@@ -16,6 +16,12 @@ hardware/pcb/LCEDA/AirBridge-AB04/** -text
 production/*.html -text -diff linguist-generated=true
 production/**/*.html -text -diff linguist-generated=true
 production/**/*.svg -text
-tuya/panel/preview.html -text -diff linguist-generated=true
 *.sh text eol=lf
 *.cjs text eol=lf
+# Keep generated design files and lockfiles out of source statistics.
+hardware/pcb/LCEDA/AirBridge-AB04/** linguist-generated=true
+hardware/pcb/*.kicad_pcb linguist-generated=true
+production/** linguist-generated=true
+standalone/main/face.h linguist-generated=true
+tuya/panel/package-lock.json linguist-generated=true
+docs/images/quality.svg linguist-generated=true

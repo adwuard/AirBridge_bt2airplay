@@ -1,6 +1,8 @@
 // A line-oriented, offline harness for the production C dispatcher. Only
 // peripheral effects are substituted. One JSON request -> one DP snapshot.
 #include "bridge.h"
+#include "qos.h"
+#include "analytics.h"
 #include "bt_devices.h"
 #include "binding.h"
 #include "cJSON.h"
@@ -13,6 +15,7 @@ atomic_bool sending,previewing;
 atomic_int testing,last_result,wifi_rssi=-52;
 atomic_uint revision;
 raop_stats transport;
+qos_meter audio_meter;
 static destination stored;
 static cJSON *reports;
 static int scans, tests, writes, keys, n_speakers=12;
@@ -102,9 +105,53 @@ int main(void)
     char line[512]; int64_t ms=0;
     while (fgets(line,sizeof line,stdin)) {
         line[strcspn(line,"\r\n")]=0;
+        if (!strcmp(line,"!day")) {
+            // Simulate continuous playback, varying RF, counters and alert bits.
+            reports=cJSON_CreateObject();
+            for (unsigned sec=0;sec<86400;sec++) {
+                ms+=1000;
+                wifi_rssi=-44-sec%19;
+                audio_meter.value.sent+=250;
+                audio_meter.value.delay[0]+=250;
+                audio_meter.value.flags=sec%8;
+                audio_meter.value.lost+=sec%2;
+                analytics_tick(&audio_meter.value,true,100100+sec*100000u,ms);
+                ab_dp_tick(ms,0);
+                ab_dp_flush();
+                if (sec<298) assert(!cJSON_GetObjectItem(reports,"103"));
+            }
+            printf("{\"updates\":%d}\n",cJSON_GetArraySize(reports));
+            fflush(stdout); cJSON_Delete(reports);
+            continue;
+        }
         if (line[0]=='!') {
+            if (playing) analytics_tick(&audio_meter.value,false,100100,ms);
             playing=!strcmp(line,"!playing"); previewing=!strcmp(line,"!preview");
             active=playing || previewing || !strcmp(line,"!busy"); sending=playing || previewing;
+            audio_meter.value=playing ? (audio_quality){
+                .session=2,.sync_rounds=20,.pair_max_us=23549,.busy=42,.pair_over_frame=2,
+                .delay={6080,760,380,190,114,76},
+                .codec=2,.rate=44100,.kbps=817,.buffer_ms=1234,.sent=7600,.lost=3,
+                .requests=11,.resent=8,.gaps=1,.late_ms=20,.flags=7
+            } : (audio_quality){0};
+            if (playing) {
+                analytics_tick(&audio_meter.value,true,100,ms-1000);
+                analytics_tick(&audio_meter.value,true,100100,ms);
+            }
+            if (!strcmp(line,"!history")) {
+                for (unsigned j=1;j<=13;j++) {
+                    audio_quality q={.session=j*2+2,.codec=1,.rate=48000,.sent=j,
+                        .buffer_ms=930,.requests=8,.resent=3,.gaps=6,.late_ms=30,.lost=2};
+                    analytics_tick(&q,true,0,ms);
+                    ms+=1000;
+                    analytics_tick(&q,false,176400,ms);
+                }
+            }
+            if (!strcmp(line,"!max")) {
+                audio_meter.value=(audio_quality){.session=40,.rate=44100,.codec=2,.flags=7,
+                    .buffer_ms=UINT32_MAX,.kbps=UINT32_MAX,.sent=UINT32_MAX,.lost=UINT32_MAX,
+                    .requests=UINT32_MAX,.resent=UINT32_MAX,.gaps=UINT32_MAX,.late_ms=UINT32_MAX};
+            }
             fail_key=!strcmp(line,"!keyfail");
             rc=playing || previewing || fail_key || !strcmp(line,"!rc");
             connected=rc || !strcmp(line,"!norc");

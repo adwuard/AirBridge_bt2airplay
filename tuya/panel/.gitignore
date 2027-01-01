@@ -6,3 +6,6 @@ dist/
 .ray/
 *.local.*
 typings/
+
+# Rebuilt by npm run preview
+/preview.html

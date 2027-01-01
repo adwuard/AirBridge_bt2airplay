@@ -6,6 +6,8 @@ const files = {
   '../../devices/bridge':'src/devices/bridge.ts',
   '../../guide':'src/guide.ts',
   './controls':'src/pages/home/controls.tsx',
+  './charts':'src/pages/home/charts.tsx',
+  './quality':'src/pages/home/quality.tsx',
   './manual':'src/pages/home/manual.tsx',
   home:'src/pages/home/index.tsx',
 };

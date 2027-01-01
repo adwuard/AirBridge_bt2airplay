@@ -3,7 +3,7 @@
   "projectname": "AirBridge",
   "description": "蓝牙手机与 AirPlay 音箱管理",
   "type": "panel-app",
-  "appVersion": "0.2.0",
+  "appVersion": "0.4.2",
   "devMode": "ray",
   "compileType": "miniprogram",
   "baseversion": "2.27.3",

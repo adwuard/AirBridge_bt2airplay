@@ -113,6 +113,9 @@ static void on_event(tuya_iot_client_t *c, tuya_event_msg_t *e)
     case TUYA_EVENT_ACTIVATE_SUCCESSED: bound=true; break;
     case TUYA_EVENT_MQTT_CONNECTED:
         mqtt=true;
+#ifndef AB_SETUP_DIAG
+        puts("Tuya MQTT connected");
+#endif
         if (setup_mode) reboot=true;
         else ab_dp_refresh();
         break;
@@ -162,7 +165,42 @@ static void worker(void *unused)
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
-static bool configure(const network *saved)
+// Only for a restored station, while Classic BT and the cloud task are still
+// stopped. No scans during playback and no AP identifiers in logs or NVS.
+static bool preferred_once;
+
+static bool prefer_nearby(wifi_sta_config_t *sta)
+{
+    uint8_t ssid[sizeof(sta->ssid)+1]={0};
+    memcpy(ssid,sta->ssid,sizeof(sta->ssid));
+    wifi_scan_config_t scan={
+        .ssid=ssid, .show_hidden=true, .scan_type=WIFI_SCAN_TYPE_ACTIVE,
+        .scan_time.active={.min=60,.max=160}
+    };
+    if (esp_wifi_scan_start(&scan,true)!=ESP_OK) return false;
+    unsigned matches=0;
+    wifi_ap_record_t ap;
+    int best=-128;
+    while (esp_wifi_scan_get_ap_record(&ap)==ESP_OK) {
+        if (strncmp((const char *)ap.ssid,(const char *)ssid,sizeof(ssid))) continue;
+        // Only select personal networks that fit the existing station policy.
+        if (ap.authmode!=WIFI_AUTH_WPA2_PSK && ap.authmode!=WIFI_AUTH_WPA_WPA2_PSK &&
+            ap.authmode!=WIFI_AUTH_WPA3_PSK && ap.authmode!=WIFI_AUTH_WPA2_WPA3_PSK) continue;
+        matches++;
+        if (ap.rssi<=best) continue;
+        memcpy(sta->bssid,ap.bssid,sizeof(sta->bssid));
+        sta->channel=ap.primary;
+        best=ap.rssi;
+    }
+    esp_wifi_clear_ap_list();
+    if (!matches) return false;
+    printf("Restored Wi-Fi choices=%u channel=%u best=%d dBm\n",matches,sta->channel,best);
+    sta->bssid_set=true;
+    sta->scan_method=WIFI_FAST_SCAN;
+    return true;
+}
+
+static bool configure(const network *saved, bool first_boot_attempt)
 {
     wifi_config_t cfg={0};
     memcpy(cfg.sta.ssid,saved->ssid,sizeof(saved->ssid));
@@ -170,11 +208,17 @@ static bool configure(const network *saved)
     cfg.sta.scan_method=WIFI_ALL_CHANNEL_SCAN;
     cfg.sta.sort_method=WIFI_CONNECT_AP_BY_SIGNAL;
     cfg.sta.threshold.authmode=saved->pass[0]?WIFI_AUTH_WPA2_PSK:WIFI_AUTH_OPEN;
+    if (first_boot_attempt && saved->pass[0] && prefer_nearby(&cfg.sta)) {
+        preferred_once=esp_wifi_set_config(WIFI_IF_STA,&cfg)==ESP_OK;
+        if (preferred_once) return true;
+        return configure(saved,false);
+    }
     return esp_wifi_set_config(WIFI_IF_STA,&cfg)==ESP_OK;
 }
 
 void ab_cloud_init(void)
 {
+    printf("AirBridge Tuya firmware %s\n",esp_app_get_description()->version);
     setup_mode=true;
     licensed=read_license();
     if (!licensed) {
@@ -212,10 +256,10 @@ void ab_cloud_init(void)
     } else {
         size_t len=sizeof pending;
         if (nvs_get_blob(station,"sta",&pending,&len)==ESP_OK && len==sizeof pending &&
-            pending.ssid[0] && configure(&pending)) puts("Restoring Tuya station");
+            pending.ssid[0] && configure(&pending,true)) puts("Restoring Tuya station");
         else {
             memset(&pending,0,sizeof pending);
-            puts("Tuya network unavailable. Hold IO0 for 5s to reset pairing.");
+            puts("Tuya network unavailable. Use the network reset confirmation in the device guide.");
         }
     }
     require_ok(core_netif_set_link_cb(link_changed),"netif");
@@ -246,7 +290,7 @@ void ab_cloud_tick(int64_t now)
         memcpy(pending.ssid,info.ssid,info.s_len);
         memcpy(pending.pass,info.passwd,info.p_len);
         if (!ab_decode_token(info.token,info.t_len,binding.region,binding.token,binding.regist_key) ||
-            !configure(&pending)) {
+            !configure(&pending,false)) {
             puts("Invalid provisioning data, returning to BLE setup");
             reboot=true; return;
         }
@@ -263,6 +307,11 @@ void ab_cloud_tick(int64_t now)
     }
     if (atomic_exchange(&bound,false)) expires=now+15000;
     if (!online && now>=retry_at && pending.ssid[0]) {
+        // Fall back to the full scan on a failed first association or any
+        // later link loss. Never lock the device to a particular mesh node.
+        if (preferred_once && retry_at) {
+            if (configure(&pending,false)) preferred_once=false;
+        }
         esp_wifi_connect();
         retry_at=now+7000;
     }

@@ -8,6 +8,9 @@ void buffer_init(int16_t (*frames)[2]);
 void buffer_format(unsigned rate, bool single);
 void buffer_mark_start(void);
 void source_begin(void);
+// Sender only, once before the first PCM read after paired RAOP silence.
+void source_pair_preroll(unsigned packets);
+unsigned source_target_ms(void);
 void buffer_write(const uint8_t *pcm, uint32_t len);
 unsigned source_frames(void);
 unsigned source_take_peak(void);

@@ -63,6 +63,19 @@ function ack(out,expected){assert.equal(JSON.parse(out.dps[102]).result,expected
   assert.equal(model.state.bt,'connected'); // A key being sent does not imply A2DP started.
   await input('!playing');await send({op:'refresh'});
   assert.equal(model.state.bt,'playing');
+  assert.deepEqual(model.state.q,[2,44100,817,1234,7600,11,8,1,20,7]);
+  assert.equal(model.state.lost,3);
+  const live=model.state.stats;
+  assert.ok(live.id && live.dual && !live.ended);
+  assert.equal(live.maxUs,23540);
+  assert.deepEqual(live.bands.map(v=>+v.toFixed(1)),[80,10,5,2.5,1.5,1]);
+  const quick=await send({op:'refresh',quality:true});
+  assert.deepEqual(Object.keys(quick.dps).sort(),['102','103']);
+  assert.equal(live.avgKbps,800);
+  assert.equal(live.busy,42);
+  ack(await send({op:'history',page:0}),'ok');
+  assert.equal(model.historyPages,0);
+  assert.equal(model.history[0].id,live.id);
   assert.equal((await send({op:'prev'})).key,'prev');
   assert.equal((await send({op:'next'})).key,'next');
   assert.equal((await input(key)).keys,4);assert.equal((await input(key)).keys,4);
@@ -101,7 +114,41 @@ function ack(out,expected){assert.equal(JSON.parse(out.dps[102]).result,expected
   await send({op:'pair'});assert.equal(model.state.pair,120);
   await input('!empty');ack(await send({op:'scan'}),'empty');assert.equal(model.speakers.length,0);
   ack(await input('{"q":"abcdeeee","op":"route","left":"123456789ABC","right":""}'),'not_found');
+  const first=await send({op:'history',page:0});
+  assert.equal(JSON.parse(first.dps[102]).n,1);
+  assert.equal(model.history[0].id,live.id);
+  assert.ok(model.history[0].ended);
+  assert.equal(model.history[0].points.length,1);
+  assert.deepEqual(model.history[0].bands,live.bands);
+  await input('!history');
+  for(let page=0;page<6;page++) {
+    const out=await send({op:'history',page});
+    const body=JSON.parse(out.dps[102]);
+    assert.equal(body.page,page);assert.equal(body.n,12);assert.equal(body.h.length,2);
+    assert.ok(Buffer.byteLength(out.dps[102])<=255);
+    assert.equal(model.historyPages,6);
+    assert.equal(model.history[page*2].sent,13-page*2);
+    assert.equal(model.history[page*2].rate,48000);
+    assert.equal(model.history[page*2].gaps,6);
+    assert.equal(model.history[page*2].avgKbps,1411);
+    assert.deepEqual(model.history[page*2].points,[]);
+    const replay=await input(JSON.stringify({q:body.q,op:'history',page}));
+    assert.deepEqual(JSON.parse(replay.dps[102]),body);
+  }
+  let badId=0;
+  for(const page of [undefined,null,-1,6,1.5,'0',false,99999])
+    ack(await input(JSON.stringify({q:'abcdeef'+badId++,op:'history',page})),'invalid');
+  await input('!max');
+  const huge=await send({op:'refresh'});
+  assert.ok(Buffer.byteLength(huge.dps[103])<=255);
+  assert.equal(model.state.lost,4294967295);
+  assert.ok(!model.state.stats);
   for(const bad of ['not json','null','{}','{','{"op":"stop"}','a'.repeat(300)])assert.ok(!(await input(bad)).dps[102]);
   assert.ok(!(await input('{"op":"stop","q":"ABCD3210","other":[[1]]}')).dps[102]);
+  await input('!playing');
+  await send({op:'refresh',quality:true});
+  const day=await input('!day');
+  assert.equal(day.updates,288);
+  console.log('24h continuous playback with varying alerts: 288 periodic reports');
   console.log('Ray → DP 101 → production C → 102–114 → Ray: OK');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>{panel.close();proc.stdin.end()});

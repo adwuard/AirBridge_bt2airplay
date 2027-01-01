@@ -40,8 +40,8 @@ body{background:#f4f5f7}main{margin:0 auto;box-shadow:none;border-radius:0}aside
 }
 </style>
 <main id="page"></main>
-<aside><strong>AB04　/　离线演示</strong><span>操作使用模拟数据，音箱不会发声。</span>
-<button id="play">模拟播放</button><button id="toggle">模拟离线</button><button id="fail">下次操作失败</button></aside>
+<aside><strong>AB04　/　离线演示</strong><span>音箱不会发声。播放时每 5 分钟更新，结束时再上报一次，也可手动刷新。模拟趋势会生成 24 个采样点。</span>
+<button id="play">模拟播放</button><button id="trend">模拟趋势</button><button id="loss">模拟丢包</button><button id="gap">模拟欠载</button><button id="toggle">模拟离线</button><button id="fail">下次操作失败</button></aside>
 `;
 const body = `
 kit.pageScrollTo = () => window.scrollTo(0,0);
@@ -56,10 +56,19 @@ function register(name,factory){const exports = {};factory(key=>registry[key],ex
 %%MODULES%%
 ReactDOM.render(React.createElement(registry.home.default), document.getElementById('page'));
 document.getElementById('toggle').onclick = e => {e.target.textContent = kit.simulation.disconnect() ? '模拟离线':'恢复在线'};
-document.getElementById('play').onclick = () => {if(!kit.simulation.play()) alert('请先确保设备在线、已连接手机并结束声道测试。')};
+for (const [id, flags] of [['play',0],['loss',1],['gap',2],['trend',0]]) {
+  document.getElementById(id).onclick = () => {
+    const ok = id === 'trend' ? kit.simulation.trend() : kit.simulation.play(flags);
+    if (!ok) return alert('请先确保设备在线、已连接手机并结束声道测试。');
+    if (id === 'play') return;
+    document.querySelector('.qualityLink')?.click();
+    const tab = id === 'trend' ? '趋势' : '概览';
+    document.querySelector('.qualityTabs [aria-label="' + tab + '"]')?.click();
+  };
+}
 document.getElementById('fail').onclick = () => {kit.simulation.fail(); alert('下一条设备指令将模拟失败。')};
 </script></html>`;
 const html = start + css + end + '<script>' + umd('react') + '</script><script>' + umd('react-dom') +
-  '</script><script>const kit = (' + demo.toString() + ')();\n' + body.replace('%%MODULES%%', () => build());
+  '</script><script>const kit = (' + demo.toString() + ')(setTimeout, true);\n' + body.replace('%%MODULES%%', () => build());
 fs.writeFileSync('preview.html',html);
 console.log(path.resolve('preview.html'));

@@ -33,10 +33,10 @@ With the component side facing up and USB-C on the left, the four display pads o
 | J2.2 | 3V3 | Display power |
 | J2.3 | GPIO22 | I²C clock |
 | J2.4 | GPIO21 | I²C data |
-| SW1, red | GPIO26 to GND | Pairing and Wi-Fi setup |
+| SW1, red | GPIO26 to GND | Same controls as BOOT / IO0 after startup |
 | SW2, white | EN to GND | Restart with settings preserved |
 
-The built-in RGB LED uses GPIO27. The red button supports short and long presses. Use the onboard BOOT button for double-tap tests. Check [button behavior](setup.md#buttons-and-troubleshooting) before a long press, especially on a Tuya-bound device.
+The built-in RGB LED uses GPIO27. With 0.3.x firmware, tap the red button to turn OLED pages or double-tap it on an overview page for a playback test. Without a screen, a single tap opens pairing. The **TAP PAIR** and **5S WI-FI** markings describe older firmware. Check [buttons and LED patterns](setup.md#buttons-and-troubleshooting) before changing networks. SW2 is wired directly to EN and always performs a hardware reset.
 
 [PCB artwork](../hardware/pcb/LCEDA/proof.png) · [Schematic](../hardware/pcb/LCEDA/sch.png) · [Gerber and drill files](../production/pcb/HMI-04-JLC-Gerber.zip) · [Connectivity checks](../hardware/pcb/LCEDA/checks.json)
 

@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Image, device, getLaunchOptionsSync, pageScrollTo, showModal } from '@ray-js/ray';
+import { View, Text, Image, device, getLaunchOptionsSync, getStorageSync, setStorageSync, pageScrollTo, showModal } from '@ray-js/ray';
 import { Bridge, Command, initial, Kit, Model } from '../../devices/bridge';
 import { art } from '../../art';
 import { Button, Equalizer, Heading, Icon } from './controls';
+import { AudioQuality, review } from './quality';
 import { Manual } from './manual';
 
 const links = { loading: '正在连接', missing: '未绑定', online: '在线', offline: '离线', error: '连接失败' };
 const audio = { idle: '待机', connecting: '连接音箱中', streaming: '正在播放', testing: '声道测试中', error: '播放异常' };
 const bt = { idle: '等待连接', pairing: '可配对', connected: '已连接', playing: '播放中' };
 const working: Record<string, string> = {
-  refresh: '同步中', pair: '开启配对中', scan: '搜索音箱中', route: '正在保存音箱', channels: '正在请求测试',
+  refresh: '同步中', history: '同步设备记录中', pair: '开启配对中', scan: '搜索音箱中', route: '正在保存音箱', channels: '正在请求测试',
   stop: '正在停止', connect: '正在连接', disconnect: '正在断开', prefer: '正在设置优先手机',
   forget: '正在移除手机', swap: '互换左右声道中', auto: '正在设置自动回连',
 };
@@ -29,7 +30,7 @@ function confirm(title: string, content: string, text: string, action: () => voi
 type Side = 'left' | 'right';
 type Choice = { dual: boolean; left: string; right: string };
 type Dispatch = (command: Command) => void;
-type Page = 'home' | 'phones' | 'manual';
+type Page = 'home' | 'phones' | 'manual' | 'quality';
 type Sheet = Side | 'info' | '';
 const isPlaying = (s: Model['state']) => !!s && ['connecting','streaming','testing'].includes(s.audio);
 function Phones({ m, send, back }: { m: Model; send: Dispatch; back: () => void }) {
@@ -89,7 +90,21 @@ function Cable({ side, live, on }: { side: Side; live: boolean; on: boolean }) {
 }
 
 export default function Home() {
-  const [m, render] = useState(initial);
+  const [report, render] = useState(initial);
+  const [remaining, setRemaining] = useState(0);
+  const pair = report.state?.bt === 'pairing' ? report.state.pair : 0;
+  useEffect(() => {
+    setRemaining(pair);
+    if (!pair) return;
+    const deadline = Date.now() + pair * 1000;
+    const timer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setRemaining(left);
+      if (!left) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [pair]);
+  const m = pair && report.state ? { ...report, state: { ...report.state, pair: remaining } } : report;
   const bridge = useRef<Bridge>();
   const [page, navigate] = useState<Page>('home');
   const [sheet, show] = useState<Sheet>('');
@@ -101,7 +116,12 @@ export default function Home() {
   useEffect(() => { pageScrollTo?.({ scrollTop: 0, duration: 0 }); }, [page]);
   const previous = useRef({ left: '', right: '' });
   useEffect(() => {
-    const link = new Bridge(device as Kit, launchId(), render);
+    const id = launchId();
+    const key = 'airbridge.history.v2.' + id;
+    const cache = id && typeof getStorageSync === 'function' && typeof setStorageSync === 'function'
+      ? { load: () => getStorageSync({ key }), save: (data: string) => setStorageSync({ key, data }) }
+      : undefined;
+    const link = new Bridge(device as Kit, id, render, cache);
     bridge.current = link;
     link.start();
     return () => link.close();
@@ -132,6 +152,7 @@ export default function Home() {
   const send: Dispatch = cmd => bridge.current?.send(cmd);
   const home = () => { navigate('home'); show(''); toast(''); };
   const openPhones = () => { show(''); navigate('phones'); toast(''); };
+  const openQuality = () => { show(''); navigate('quality'); toast(''); };
   const online = m.link === 'online';
   const locked = !s || !!m.pending;
   const forwarding = isPlaying(s);
@@ -182,15 +203,27 @@ export default function Home() {
   const wait = m.pending && working[m.pending];
   const notice = wait ? wait + '…' : flash;
   const diagnosed = s?.audio === 'error';
+  const quality = s && review(s);
+  const status = s && s.audio !== 'idle' ? quality?.caution ? quality.title : audio[s.audio] : links[m.link];
   return <View className={'screen' + (sheet ? ' modalOpen' : '')}>
-    {page === 'manual' ? <Manual home={home} openPhones={openPhones} online={!!s} openOutputs={() => menu('left')} /> :
+    {page === 'manual' ? <Manual home={home} openQuality={openQuality} openPhones={openPhones} online={!!s} openOutputs={() => menu('left')} /> :
+     page === 'quality' ? <AudioQuality m={m} back={home}
+       refresh={() => online ? send({ op: 'refresh', quality: true }) : refresh()}
+       phones={openPhones} outputs={menu} history={page => send({ op: 'history', page })}
+       clearHistory={() => confirm('清空本机记录？', '只清除这部手机中的历史。设备上的摘要仍可同步。', '清空',
+         () => bridge.current?.clearHistory(), true)} /> :
      page === 'phones' && s ? <Phones m={m} send={send} back={home} /> :
     <View className="main">
       <View className="row top">
-        <View className="row expand press" onClick={() => show('info')} aria-label="设备状态">
+        <View className="press" onClick={() => show('info')} aria-label="设备状态">
           <Text className="brand">AirBridge</Text>
-          <View className={'led' + (online ? ' on' : '') + (diagnosed ? ' alert' : '')} />
-          <Text className="status">{s && s.audio !== 'idle' ? audio[s.audio] : links[m.link]}</Text>
+        </View>
+        <View className="expand press qualityLink" onClick={openQuality} aria-label="音频质量">
+          <View className="row">
+            <View className={'led' + (online ? ' on' : '') + (quality?.caution ? ' alert' : '')} />
+            <Text className="status">{status}</Text>
+          </View>
+          <View className="row qualityLabel"><Text>音频质量</Text><Icon name="chev" size="tiny" /></View>
         </View>
         <Button icon="book" label="使用指南" hiddenLabel variant="circle" tap={() => { toast(''); navigate('manual'); }} />
         <Button icon="sliders" label="设备信息" hiddenLabel variant="circle" tap={() => show('info')} />
@@ -275,8 +308,9 @@ export default function Home() {
           <Image mode="aspectFit" src={art.front} className="drawing" />
           {[['型号','AirBridge AB04'],['设备',links[m.link]],['Wi-Fi 信号',s && s.rssi < 0 ? s.rssi + ' dBm' : '—'],
             ['音频输出',s ? audio[s.audio] + (diagnosed ? ' · ' + s.code : '') : '—'],
-            ['丢包',s ? String(s.lost) : '—'],['蓝牙遥控',s?.rc ? '已就绪' : '未连接']].map(([k,v]) =>
+            ['原包未发出',s ? String(s.lost) : '—'],['蓝牙遥控',s?.rc ? '已就绪' : '未连接']].map(([k,v]) =>
             <View key={k} className="row between stat"><Text>{k}</Text><Text className="strong">{v}</Text></View>)}
+          <Button label="音频质量" variant="muted fullBtn" icon="radio" tap={openQuality} />
           <Button label="刷新" variant="muted fullBtn" icon="redo" disabled={!!m.pending || m.link === 'loading'} tap={refresh} />
         </View> : <View>
           <View className="row segment">

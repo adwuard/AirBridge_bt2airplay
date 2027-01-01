@@ -18,6 +18,7 @@ Start with Standalone if you only need local playback. Tuya adds phone managemen
 - Use an original ESP32 with Bluetooth Classic and PSRAM. The AB-04 design uses a Waveshare ESP32-DEV-KIT-WROVER-IE with 16 MB flash and 8 MB PSRAM. Both builds use the first 4 MB of flash.
 - Connect the external 2.4 GHz antenna to the WROVER-IE before applying power. An OLED and external buttons are optional. See the [hardware guide](hardware.md) for assembly.
 - Use a trusted 2.4 GHz Wi-Fi network with a WPA2-compatible access point. Keep the ESP32 and speakers on the same LAN. Allow multicast DNS and direct traffic between devices. Avoid guest networks with client isolation.
+- Lower the speaker volume before the first test. Starting with firmware 0.3.1, live Bluetooth audio passes through at 0 dB. The signal is about 12 dB higher than on 0.3.0 at the same source level. The built-in channel test remains attenuated.
 - Use receivers that allow classic AirPlay (RAOP) over UDP. AirBridge cannot enter a speaker PIN or password. Keep the speakers at low volume for testing.
 
 ### Get the source
@@ -74,6 +75,12 @@ Configure the 14 data points (DPs) in [dps.json](../tuya/dps.json). Use string d
 | 108–113 | Device to panel | Discovered speakers, up to twelve |
 | 114 | Device to panel | Saved speaker names |
 
+The **0.4.2** MiniApp includes a seven-part illustrated guide for **0.4.0** firmware. Open the book icon and select **读懂音频质量** for the three OLED examples. Use **查看音频质量** to switch to the device readings. The **Audio quality** (音频质量) page reads the optional `q` and `x` fields in DP 103. Summaries arrive every five minutes during playback, at the end of a session or on manual refresh. Older firmware can omit these fields.
+
+Under **Trends** (趋势), tap a bar for the sample time and value. Orange and red guides mark low buffer levels (below 600 and 300 ms) and weak Wi-Fi signals (at or below −75 and −85 dBm). These are diagnostic guides. A red bar in **丢包** means the cumulative count of failed original sends rose since the previous sample. The bitrate line shows the mean of saved samples, which varies with the audio content.
+
+Keep the existing 14 data points. The [DP reference](../tuya/PROTOCOL.md) lists the field order.
+
 To build the [panel MiniApp](../tuya/panel/README.md), use Node.js 22 and npm.
 
 ```sh
@@ -121,20 +128,44 @@ Enter the product PID (16 characters), UUID (16 or 20) and AuthKey (32) at the h
 1. Pause playback. In the local web page, choose **Scan LAN** (扫描局域网). In the Tuya panel, tap the left or right speaker icon. Choose **Single** (单音箱) for one stereo receiver or **Dual** (双音箱) for two distinct receivers.
 2. Select the speaker or assign left and right. Tap **Save** (保存目标 or 保存音箱). Dual mode uses two independent RAOP sessions. Speaker buffering can cause a timing difference.
 3. Lower the speaker volume and run **Channel test** (左右声道测试 or 声道测试). The six-second voice prompts alternate left and right twice. Use **Swap** (互换左右) if reversed.
-4. Disconnect any previous phone. Tap **BOOT / IO0** once, then select **AirBridge** in your phone's system Bluetooth settings within 120 seconds. Select it as the media output and start playback at low volume.
+4. Disconnect any previous phone. Tap **Open pairing** (开放配对 or 开启配对) in the browser or MiniApp. You can also use the controls below. Select **AirBridge** in the phone's Bluetooth settings within 120 seconds. Select it as the media output and start playback at low volume.
 
 ## Buttons and troubleshooting
 
-| Action after boot | Standalone | Tuya |
+**Check the firmware version first.** The following steps apply to 0.3.x and 0.4.0 firmware. On Tuya 0.2.x, tap to pair and double-tap BOOT to test. There is no OLED menu. Holding the button for five seconds and releasing it in audio mode can unbind the device.
+
+After startup, use **BOOT / IO0** or the **red button / GPIO26**. Both work the same way. **EN / RESET** is a dedicated hardware reset. It interrupts playback and keeps settings. Leave it alone during normal use.
+
+| Action in audio mode | With an OLED | Without an OLED |
 | --- | --- | --- |
-| Tap BOOT in audio mode | Open Bluetooth pairing | Open Bluetooth pairing |
-| Double-tap BOOT while idle | Six-second test tone | Left and right voice prompts |
-| Hold BOOT for five seconds and release in audio mode | Reopen Wi-Fi setup | Request account unbinding and reset Wi-Fi |
-| Tap EN or RESET | Restart and keep settings | Restart and keep settings |
+| Tap once | Next page or next list item | Open pairing if no phone is connected |
+| Double-tap after pausing the phone | On an overview page, Standalone plays a six-second tone. Tuya plays alternating left and right voice cues. | Same test |
+| Hold for at least 0.8 seconds and release before 2.4 seconds | Enter or confirm | Confirm a pending Wi-Fi reset only |
+| Hold for at least 2.4 seconds and release | Go back without running the selected action | At eight seconds, release to start the two-step Wi-Fi reset below |
 
-The red button on the optional HMI-04D supports the short and long press actions. Use the onboard **BOOT** button for double-taps.
+**Stereo startup.** Allow 1–2 seconds of extra silence at the beginning of a dual Bluetooth session. On the QoS page, hold for a second and release. `TX L/R` is the largest gap between local sends for matching left and right packets. Only a listening test or an acoustic measurement can check speaker output.
 
-**Use EN for a normal restart.** A long press on Tuya can remove the existing binding. It preserves the license, Bluetooth records and speaker choices. Keep backups private and avoid distributing full flash dumps.
+**OLED navigation.** Tap through **AIRBRIDGE** (playback), **QOS**, **WI-FI**, **DEVICES** and **MENU**. The Wi-Fi page shows the device IP. Tuya keeps this address off the panel. On any of the first four pages, hold for about one second and release to open details. The Wi-Fi details show the firmware version on Tuya and **Direct** on Standalone. A progress bar fills from left to right while you hold the button. Enter the menu to choose Pair phone (蓝牙配对), Test (音箱试听), Restart (重启设备), Set up Wi-Fi again (重新配网) or Back (返回). Restart and Wi-Fi setup both open a second prompt with Cancel selected. Tap to select **确定** (Confirm), then hold for about one second and release. The prompt times out after 12 seconds.
+
+**If the screen goes blank.** Firmware 0.3.2 automatically retries OLED detection after a failed startup check or a failed screen update. When the screen reconnects, the firmware cancels pending button actions and confirmations. Release the button and start again once you see the display.
+
+**Changing networks.** Confirming **重新配网** on Tuya requests account unbinding and clears Wi-Fi settings. Add the device again afterward. The license, Bluetooth records and speaker choices remain. On Standalone the board reopens its setup hotspot. Keep backups private and avoid distributing full flash dumps.
+
+- **Without an OLED**, hold for eight seconds and release. While the LED alternates red and orange, press again and release after at least 0.8 seconds but before 2.4 seconds. Complete this second press within five seconds. A timeout or any other action cancels the request. A single long press cannot unbind a device running 0.3.x.
+- **During Tuya onboarding**, the long Back gesture only restarts setup. It does not trigger another unbind.
+
+| RGB LED | Meaning |
+| --- | --- |
+| Slow orange blink / slow purple blink | Wi-Fi setup / reconnecting to Wi-Fi |
+| White pulse / fast blue blink | Idle / open for phone pairing |
+| Steady green / fast cyan blink | Phone connected / sending audio |
+| Double red blink | A recent original audio packet failed to send after retries |
+| Double amber blink | The Bluetooth input buffer recently ran empty |
+| Alternating red and orange | Waiting for Wi-Fi reset confirmation |
+
+**Packet delay.** From QoS, hold for about a second and release twice to open the [send delay histogram](audio.md#packet-delay-distribution). The bar labels indicate the lower edge of each bin in milliseconds.
+
+**Checking playback.** Look at the OLED QOS page or **Audio quality** in the local MiniApp. Open **展开传输统计** (Show transport statistics) for packet counts and the longest send delay. Rising input underruns point to the Bluetooth side. Try moving the phone closer. Frequent retransmission requests point to the speaker link. Compare one speaker with two and check the Wi-Fi signal.
 
 - **No AB04 in nearby devices** — Once activated, the board stops advertising for setup. Refresh the device list in the original Tuya account and home. Look for AirBridge.
 - **Activated but offline** — Check Wi-Fi and internet access. In the Tuya device logs, look for an online event and DP 103 after activation. See [Tuya diagnostics](../tuya/README.md) if MQTT stays offline.

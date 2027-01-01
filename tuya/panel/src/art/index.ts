@@ -1,3 +1,6 @@
+import oled_qos from './oled_qos.png';
+import oled_session from './oled_session.png';
+import oled_delay from './oled_delay.png';
 import oled_setup from './oled_setup.png';
 import oled_online from './oled_online.png';
 import oled_rejoin from './oled_rejoin.png';
@@ -33,4 +36,4 @@ import stop from './stop.png';
 import swap from './swap.png';
 import wifi from './wifi.png';
 
-export const art = { oled_setup, oled_online, oled_rejoin, oled_license, oled_ready, oled_pairing, oled_connected, oled_streaming, grid, air, back, book, box, bt, check, chev, close, device, front, next, pause, phone, play, plus, prev, radio, rear, redo, ring, sliders, speaker, stop, swap, wifi };
+export const art = { oled_qos, oled_session, oled_delay, oled_setup, oled_online, oled_rejoin, oled_license, oled_ready, oled_pairing, oled_connected, oled_streaming, grid, air, back, book, box, bt, check, chev, close, device, front, next, pause, phone, play, plus, prev, radio, rear, redo, ring, sliders, speaker, stop, swap, wifi };

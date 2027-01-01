@@ -1,6 +1,8 @@
 #include "direct.h"
 #ifdef AIRBRIDGE_TUYA
 #include "bridge.h"
+#include "analytics.h"
+#include "esp_app_desc.h"
 #include "bt_devices.h"
 #endif
 #include "buffer.h"
@@ -36,7 +38,7 @@ atomic_int last_result;
 bool setup_mode;
 static nvs_handle_t store;
 static char hostname[32];
-static atomic_uint ipv4;
+static atomic_uint ipv4, wifi_channel, gap_start;
 atomic_bool sending, previewing;
 atomic_uint input_level, output_level;
 static atomic_uint out_peak;
@@ -68,10 +70,13 @@ static void event(void *arg, esp_event_base_t base, int32_t id, void *data)
         wifi_phy_mode_t phy;
         wifi_ap_record_t ap;
         if (esp_wifi_sta_get_negotiated_phymode(&phy) == ESP_OK &&
-            esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
+            esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+            wifi_channel=ap.primary;
+            wifi_rssi=ap.rssi;
             printf("Link channel=%u mode=%s RSSI=%d dBm\n", ap.primary,
                    phy == WIFI_PHY_MODE_HT20 ? "HT20" : phy == WIFI_PHY_MODE_HT40 ? "HT40" :
                    phy == WIFI_PHY_MODE_11G ? "11g" : "other", ap.rssi);
+        }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         printf("Wi-Fi disconnected, reason=%u\n", ((wifi_event_sta_disconnected_t *)data)->reason);
         online = false;
@@ -176,6 +181,7 @@ static bool read_audio(void *ctx, int16_t *out)
 {
     playback *p = ctx;
     if (!sending) {
+        if (!p->demo && transport.preroll) source_pair_preroll(transport.preroll);
         sending = true;
         last_result = 0;
     }
@@ -241,12 +247,18 @@ static void sender(void *unused)
             ? lookup(dest.left.id, dest.right.id, speakers) : -5;
         int64_t started = esp_timer_get_time();
         if (!rc && !cancelled(&p)) {
-            pcm_input input = {read_audio, cancelled, &p};
+            gap_start=underflows;
+            pcm_input input = {.read=read_audio, .cancel=cancelled, .ctx=&p,
+                               .unity_gain=p.demo == NONE_QUEUED,
+                               .pair_preroll=!p.demo && dest.right.id[0]};
+            puts(input.unity_gain ? "RAOP gain=0dB live" : "RAOP gain=-12dB preview");
             printf("Selected %.12s at %s:%u\n", dest.left.id, speakers[0].ip, speakers[0].port);
             if (dest.right.id[0]) {
                 printf("Right %.12s at %s:%u\n", dest.right.id, speakers[1].ip, speakers[1].port);
-                rc = raop_send_pair(speakers[0].ip, speakers[0].port,
-                                    speakers[1].ip, speakers[1].port, input);
+                bool lossless = speakers[0].alac && speakers[1].alac;
+                printf("RAOP pair codec=%s\n", lossless ? "ALAC" : "L16");
+                rc = (lossless ? raop_send_pair_alac : raop_send_pair)(
+                    speakers[0].ip, speakers[0].port, speakers[1].ip, speakers[1].port, input);
             } else rc = raop_send(speakers[0].ip, speakers[0].port, input);
         }
         last_result = rc;
@@ -259,18 +271,87 @@ static void sender(void *unused)
                (unsigned)transport.busy, (unsigned)transport.lost, (int)transport.last_errno);
         // A transient discovery/network error must not mute a continuous BT stream.
         // Never replay a preview, retry a refusal, or switch to a different target.
-        if (!p.demo && playing && !cancelled(&p) && (rc == -1 || rc == -3 || rc == -6)) {
+        if (!p.demo && playing && !cancelled(&p)) {
             if (esp_timer_get_time() - started > 30000000) retries = 0;
-            // Back off rather than abandoning a still-playing phone forever.
-            // Keep discovery retries finite if the saved speaker is absent.
-            if (rc != -6 || retries < 3) {
-                unsigned seconds = retries < 4 ? 1u << retries : 15u;
-                if (retries < 4) retries++;
+            unsigned seconds = stream_retry_seconds(rc, retries);
+            if (seconds) {
+                if (retries < 5) retries++;
                 retry_at = esp_timer_get_time() + seconds * 1000000;
                 printf("RAOP retry in %u s\n", seconds);
             }
         }
     }
+}
+
+// Keep levels, rates, UI and cloud reports on the control task. The sender
+// only publishes monotonically increasing counters within each RTP session.
+qos_meter audio_meter;
+static void sample_quality(int64_t now)
+{
+    unsigned generation=transport.generation;
+    if (generation&1u) return;
+    bool live=sending;
+    audio_quality q={
+        .session=generation, .codec=live?transport.codec:0,
+        .rate=playing?source_rate():0, .buffer_ms=playing?source_buffer_ms():0,
+        .sync_rounds=transport.sync_rounds, .sync_misses=transport.sync_misses,
+        .unmatched=transport.unmatched, .pair_over_frame=transport.pair_over_frame,
+        .busy=transport.busy,
+        .pairs=transport.pairs, .pair_max_us=transport.pair_max_us,
+        .sent=transport.sent, .lost=transport.lost, .requests=transport.requested,
+        .resent=transport.resent, .late_ms=transport.late_ms,
+        .gaps=(unsigned)underflows-(unsigned)gap_start
+    };
+    for (unsigned i=0;i<6;i++) q.delay[i]=transport.delay[i];
+    uint32_t bytes=transport.audio_bytes;
+    if (generation!=transport.generation) return;
+    qos_update(&audio_meter,q,bytes,live,now);
+#ifdef AIRBRIDGE_TUYA
+    analytics_tick(&audio_meter.value,live && !previewing,bytes,now);
+#endif
+}
+
+static void show_dashboard(ui_state ui,int64_t now,unsigned held_ms,unsigned pair_sec)
+{
+    static destination dest;
+    static int64_t reload;
+    static unsigned phone_count;
+    static char phone[64];
+    static unsigned last_revision;
+    if (now>=reload || last_revision!=revision) {
+        last_revision=revision;
+        reload=now+500;
+        if (!load_destination(store,&dest)) memset(&dest,0,sizeof(dest));
+#ifdef AIRBRIDGE_TUYA
+        ab_bt_entry list[AB_BT_MAX];
+        phone_count=ab_bt_list(list);
+        *phone=0;
+        for (unsigned i=0;i<phone_count;i++) if (list[i].connected) {
+            snprintf(phone,sizeof phone,"%s",list[i].name);
+            break;
+        }
+#else
+        phone_count=esp_bt_gap_get_bond_device_num();
+#endif
+    }
+    char ip[16];
+    esp_ip4_addr_t addr={.addr=ipv4};
+    snprintf(ip,sizeof(ip),IPSTR,IP2STR(&addr));
+    oled_show(&(screen_info){
+        .name=hostname, .ip=ip, .id=dest.left.id, .speaker=dest.left.name,
+        .right=dest.right.name, .dual=dest.right.id[0]!=0, .online=online,
+        .paired=connected, .live=active, .sending=sending, .blocked=blocked,
+        .pairing_s=pair_sec, .held_ms=held_ms, .rate=playing?source_rate():0,
+        .result=last_result, .channel=wifi_channel, .rssi=wifi_rssi,
+        .phones=phone_count, .phone=phone, .target_ms=source_target_ms(),
+        .level=out_peak ? (unsigned)out_peak : (unsigned)output_level,
+        .ui=ui, .now=now, .q=audio_meter.value,
+#ifdef AIRBRIDGE_TUYA
+        .version=esp_app_get_description()->version
+#else
+        .version="Direct"
+#endif
+    });
 }
 
 void app_main(void)
@@ -303,33 +384,33 @@ void app_main(void)
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-    key_state boot = {0};
+    key_state button={.wait_release=true};
+    ui_state ui={0};
+    bool had_display=oled_present();
+    int64_t animate_until=0;
     if (setup_mode) {
-#ifdef AIRBRIDGE_TUYA
-        oled_show(&(screen_info){.setup=true,.name=ab_cloud_setup_name()});
+        bool first=true;
         for (;;) {
             int64_t now=esp_timer_get_time()/1000;
-            if (key_update(&boot,!gpio_get_level(GPIO_NUM_0),now)==RECONFIGURE) ab_cloud_reset();
-            ab_cloud_tick(now);
-            status_light(status_color(true,false,false,false,false));
-            vTaskDelay(pdMS_TO_TICKS(100));
-        }
+            if (oled_retry(now) || first) {
+                first=false;
+#ifdef AIRBRIDGE_TUYA
+                oled_show(&(screen_info){.setup=true,.name=ab_cloud_setup_name()});
 #else
-        oled_show(&(screen_info){.setup=true,.name=hostname,.key=device.ap_password,.code=device.web_code});
-        int64_t flash_until = 0;
-        for (;;) {
-            int64_t now = esp_timer_get_time()/1000;
-            if (key_update(&boot, !gpio_get_level(GPIO_NUM_0), now) == TAP) {
-                puts("IO0 OK: finish Wi-Fi setup before Bluetooth pairing");
-                flash_until = now + 350;
+                oled_show(&(screen_info){.setup=true,.name=hostname,.key=device.ap_password,.code=device.web_code});
+#endif
             }
-            status_light(now < flash_until ? 0x101010 : status_color(true,false,false,false,false));
+            bool pressed=!gpio_get_level(GPIO_NUM_26) || !gpio_get_level(GPIO_NUM_0);
+            enum key_event evt=key_update(&button,pressed,now);
+            if (evt==BACK || evt==EXTENDED) esp_restart();
+#ifdef AIRBRIDGE_TUYA
+            ab_cloud_tick(now);
+#endif
+            status_light(light_color((light_state){.setup=true},now));
             vTaskDelay(pdMS_TO_TICKS(20));
         }
-#endif
     }
     int mode = -1;
-    key_state key = {0};
     int64_t until = 0, refresh = 0, sample_at = 0, signal_at = 0;
 #ifndef AIRBRIDGE_TUYA
     int64_t retry = 0;
@@ -352,11 +433,19 @@ void app_main(void)
                     frames-prev_frames, (unsigned)input_level, (unsigned)output_level,
                     source_buffer_ms(), (unsigned)drops, (unsigned)underflows);
             if (active)
-                printf("RTP sent=%u busy=%u lost=%u requested=%u resent=%u late=%ums RSSI=%d err=%d minheap=%u\n",
+                printf("RTP sent=%u busy=%u lost=%u requested=%u resent=%u late=%ums RSSI=%d err=%d minheap=%u payload=%u\n",
                     (unsigned)transport.sent, (unsigned)transport.busy, (unsigned)transport.lost,
                     (unsigned)transport.requested, (unsigned)transport.resent, (unsigned)transport.late_ms,
                     (int)wifi_rssi, (int)transport.last_errno,
-                    (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
+                    (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),
+                    (unsigned)transport.audio_bytes);
+            if (active && (transport.sync_rounds || transport.sync_retries))
+                printf("Stereo pairs=%u max_us=%u over_frame=%u unmatched=%u sync=%u retry=%u miss=%u timing=%u/%u warm=%u\n",
+                    (unsigned)transport.pairs, (unsigned)transport.pair_max_us,
+                    (unsigned)transport.pair_over_frame, (unsigned)transport.unmatched,
+                    (unsigned)transport.sync_rounds, (unsigned)transport.sync_retries,
+                    (unsigned)transport.sync_misses, (unsigned)transport.timing_left,
+                    (unsigned)transport.timing_right, (unsigned)transport.preroll);
             prev_frames = frames;
         }
 #ifdef AIRBRIDGE_TUYA
@@ -367,27 +456,53 @@ void app_main(void)
             retry = now + 7000;
         }
 #endif
-        bool pressed = !gpio_get_level(GPIO_NUM_26);
-        bool onboard = !gpio_get_level(GPIO_NUM_0);
-        enum key_event evt = key_update(&key, pressed, now);
-        enum key_event io = boot_update(&boot, onboard, now);
-        if (evt == RECONFIGURE || io == RECONFIGURE) {
+        bool pressed=!gpio_get_level(GPIO_NUM_26) || !gpio_get_level(GPIO_NUM_0);
+        button.immediate=ui.view!=OVERVIEW || ui.verify_until!=0;
+        enum key_event event=key_update(&button,pressed,now);
+        unsigned held=button.stable && pressed ? (unsigned)(now-button.start) : 0;
+        bool restored=oled_retry(now);
+        bool display=oled_present();
+        if (restored || display!=had_display) {
+            refresh=0;
+            held=0;
+            // A display fault must never carry a pending confirmation across modes.
+            ui=(ui_state){0};
+            button=(key_state){.wait_release=true,.changed=now,.raw=pressed};
+            had_display=display;
+            event=NONE;
+        }
+        enum ui_action action=ui_update(&ui,event,display,now);
+        if (event!=NONE) {
+            printf("Control key=%u page=%u view=%u item=%u action=%u\n",
+                   (unsigned)event,(unsigned)ui.page,(unsigned)ui.view,ui.item,(unsigned)action);
+            animate_until=now+300;
+        }
+        if (action==UI_REBOOT) esp_restart();
+        if (action==UI_RESET) {
 #ifdef AIRBRIDGE_TUYA
             ab_cloud_reset();
 #else
-            puts("Button: entering Wi-Fi setup");
-            ESP_ERROR_CHECK(nvs_set_u8(store, "setup", 1));
+            ESP_ERROR_CHECK(nvs_set_u8(store,"setup",1));
             ESP_ERROR_CHECK(nvs_commit(store));
             esp_restart();
 #endif
         }
+        if (action==UI_PAIR) {
+            if (!connected) pair_request=true;
+            else { ui.notice=UNPLUG_PHONE; ui.notice_until=now+1800; }
+        }
+        if (action==UI_TEST) {
 #ifdef AIRBRIDGE_TUYA
-        if (io == DOUBLE_TAP) request_demo(CHANNELS);
+            bool ok=request_demo(CHANNELS);
 #else
-        if (io == DOUBLE_TAP)
-            puts(request_demo(TEST_TONE) ? "IO0: demo requested" : "IO0: demo unavailable, check target and playback");
+            bool ok=request_demo(TEST_TONE);
 #endif
-        if ((evt == TAP || io == TAP) && !connected) pair_request = true;
+            if (!ok) {
+                ui.notice=playing || active || testing ? BUSY : NO_TARGET;
+                ui.notice_until=now+1800;
+            }
+        }
+        sample_quality(now);
         if (atomic_exchange(&pair_request, false)) {
             puts("AirBridge Bluetooth pairing window: 120 s");
             until = now + 120000;
@@ -404,23 +519,14 @@ void app_main(void)
         ab_bt_tick(now);
         ab_dp_tick(now, pairing ? (unsigned)((until-now+999)/1000) : 0);
 #endif
-        if (now >= refresh || evt != NONE || io != NONE) {
-            char ip[16];
-            destination dest;
-            load_destination(store, &dest);
-            esp_ip4_addr_t addr = {.addr = ipv4};
-            snprintf(ip,sizeof(ip),IPSTR,IP2STR(&addr));
-            status_light(status_color(false,online,pairing,connected,sending));
-            oled_show(&(screen_info){
-                .name=hostname, .ip=ip, .id=dest.left.id,
-                .speaker=dest.right.id[0] ? "双音箱" : dest.left.name, .online=online,
-                .paired=connected, .live=active, .sending=sending, .blocked=blocked,
-                .pairing_s=now<until ? (until-now+999)/1000 : 0,
-                .held_ms=key.stable && pressed ? now-key.start :
-                         boot.stable && onboard ? now-boot.start : 0,
-                .rate=playing ? source_rate() : 0, .result=last_result
-            });
-            refresh=now+((key.stable || boot.stable)?100:500);
+        status_light(light_color((light_state){
+            .wifi=online, .pairing=pairing, .phone=connected, .streaming=sending,
+            .armed=ui.verify_until && (!display || (ui.view==VERIFY && ui.item==3)),
+            .alerts=audio_meter.value.flags, .held_ms=held
+        },now));
+        if (display && (now>=refresh || event!=NONE)) {
+            show_dashboard(ui,now,held,now<until?(unsigned)((until-now+999)/1000):0);
+            refresh=now+(held || now<animate_until ? 40 : sending && ui.page==NOW_PLAYING ? 120 : 300);
         }
         vTaskDelay(pdMS_TO_TICKS(20));
     }
