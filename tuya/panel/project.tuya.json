@@ -1,9 +1,9 @@
 {
   "name": "airbridge",
   "projectname": "AirBridge",
-  "description": "蓝牙手机与 AirPlay 音箱管理",
+  "description": "Manage Bluetooth phones and AirPlay speakers",
   "type": "panel-app",
-  "appVersion": "0.4.2",
+  "appVersion": "0.4.3",
   "devMode": "ray",
   "compileType": "miniprogram",
   "baseversion": "2.27.3",

@@ -6,10 +6,10 @@ const demo = require('./mock.cjs');
 const read = file => fs.readFileSync(file, 'utf8');
 const umd = pkg => read(path.join(path.dirname(require.resolve(pkg)), 'umd', pkg + '.production.min.js'));
 const css = read('src/app.less').replace(/(-?[\d.]+)rpx/g, (_, n) => 'calc(' + Number(n) + ' * var(--u))');
-const start = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+const start = `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-<title>AirBridge AB04 · 离线交互预览</title>
+<title>AirBridge AB04 · Offline preview</title>
 <style>
 html{--u:min(.133333333vw,.532px)}
 body{margin:0;background:#dbdee4;color:#17191e;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;-webkit-tap-highlight-color:transparent}
@@ -40,10 +40,27 @@ body{background:#f4f5f7}main{margin:0 auto;box-shadow:none;border-radius:0}aside
 }
 </style>
 <main id="page"></main>
-<aside><strong>AB04　/　离线演示</strong><span>音箱不会发声。播放时每 5 分钟更新，结束时再上报一次，也可手动刷新。模拟趋势会生成 24 个采样点。</span>
-<button id="play">模拟播放</button><button id="trend">模拟趋势</button><button id="loss">模拟丢包</button><button id="gap">模拟欠载</button><button id="toggle">模拟离线</button><button id="fail">下次操作失败</button></aside>
+<aside><strong></strong><span></span>
+<button id="language"></button><button id="play"></button><button id="trend"></button><button id="loss"></button><button id="gap"></button><button id="toggle"></button><button id="fail"></button></aside>
 `;
 const body = `
+let chinese = /^zh([-_]|$)/i.test(navigator.language), online = true, resume;
+const text = (en,zh) => chinese ? zh : en;
+kit.getSystemInfoSync = () => ({language:navigator.language});
+kit.getAppInfo = ({success}) => success({language:chinese ? 'zh-CN':'en'});
+kit.onAppShow = listener => { resume = listener; };
+kit.offAppShow = () => { resume = undefined; };
+function labels(){
+  document.documentElement.lang = text('en','zh-CN');
+  document.querySelector('aside strong').textContent = text('AB04 / Offline demo','AB04　/　离线演示');
+  document.querySelector('aside span').textContent = text('Silent demo. Simulate 24 samples to explore bitrate, buffering and signal strength.','无声演示。模拟趋势生成 24 个采样点，可查看码率、缓冲和信号。');
+  const names = {language:text('简体中文','English'),play:text('Play','模拟播放'),trend:text('Simulate trends','模拟趋势'),
+    loss:text('Send failure','模拟丢包'),gap:text('Underrun','模拟欠载'),fail:text('Fail next action','下次操作失败'),
+    toggle:online ? text('Go offline','模拟离线') : text('Go online','恢复在线')};
+  for(const id of Object.keys(names)) document.getElementById(id).textContent = names[id];
+}
+labels();
+document.getElementById('language').onclick = () => { chinese = !chinese; labels(); resume?.(); };
 kit.pageScrollTo = () => window.scrollTo(0,0);
 kit.View = ({onClick, children, ...props}) => React.createElement('div', {
   ...props, onClick, ...(onClick ? {role:'button',tabIndex:0,onKeyDown:e=>{
@@ -55,20 +72,20 @@ const registry = {'@ray-js/ray':kit,react:React};
 function register(name,factory){const exports = {};factory(key=>registry[key],exports);registry[name]=exports}
 %%MODULES%%
 ReactDOM.render(React.createElement(registry.home.default), document.getElementById('page'));
-document.getElementById('toggle').onclick = e => {e.target.textContent = kit.simulation.disconnect() ? '模拟离线':'恢复在线'};
+document.getElementById('toggle').onclick = () => {online = kit.simulation.disconnect(); labels();};
 for (const [id, flags] of [['play',0],['loss',1],['gap',2],['trend',0]]) {
   document.getElementById(id).onclick = () => {
     const ok = id === 'trend' ? kit.simulation.trend() : kit.simulation.play(flags);
-    if (!ok) return alert('请先确保设备在线、已连接手机并结束声道测试。');
+    if (!ok) return alert(text('Reconnect the phone and end the channel test first.','请先确保设备在线、已连接手机并结束声道测试。'));
     if (id === 'play') return;
     document.querySelector('.qualityLink')?.click();
-    const tab = id === 'trend' ? '趋势' : '概览';
+    const tab = id === 'trend' ? text('Trends','趋势') : text('Overview','概览');
     document.querySelector('.qualityTabs [aria-label="' + tab + '"]')?.click();
   };
 }
-document.getElementById('fail').onclick = () => {kit.simulation.fail(); alert('下一条设备指令将模拟失败。')};
+document.getElementById('fail').onclick = () => {kit.simulation.fail(); alert(text('The next command will fail.','下一条设备指令将模拟失败。'))};
 </script></html>`;
 const html = start + css + end + '<script>' + umd('react') + '</script><script>' + umd('react-dom') +
-  '</script><script>const kit = (' + demo.toString() + ')(setTimeout, true);\n' + body.replace('%%MODULES%%', () => build());
+  '</script><script>const kit = (' + demo.toString() + ')(setTimeout, true, !/^zh([-_]|$)/i.test(navigator.language));\n' + body.replace('%%MODULES%%', () => build());
 fs.writeFileSync('preview.html',html);
 console.log(path.resolve('preview.html'));

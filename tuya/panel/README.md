@@ -1,10 +1,16 @@
-# AirBridge · 涂鸦智能小程序正式面板 0.4.2
+# AirBridge · 涂鸦智能小程序面板 0.4.3
 
 [English setup](../../docs/setup.md#tuya) · [设备使用指南](../GUIDE.md)
 
-**正式面板 0.4.2 · 固件 0.4.0** 机身菜单和灯效取决于设备固件。0.2.x 设备没有新的翻页菜单，音频模式下长按 5 秒松开会请求解绑。
+**源码面板 0.4.3 · 固件 0.4.0** 机身菜单和灯效取决于设备固件。0.2.x 设备没有新的翻页菜单，音频模式下长按 5 秒松开会请求解绑。
 
 本项目采用 Ray 1.7.55、React 17、TypeScript 和 DeviceKit，面向单台 AirBridge。设备通过 DP 101 接收指令，通过 102–114 上报结果和状态。音频始终由板子转发，手机面板只负责控制。
+
+## English and 简体中文
+
+The panel follows Tuya Smart on open and resume. It uses the system locale if the app language cannot be read, and English as the default. The demo follows the browser and includes a language toggle.
+
+0.4.3 源码默认使用英文，中文语言代码（含 zh-CN、zh-Hans、zh-TW）统一显示简体中文。打开面板或回到前台时重新读取 App 语言。语言变化不发送设备指令，也不修改音箱或手机名称。修改文案请同步更新 [翻译表](src/i18n.ts)。
 
 ## 本地运行
 

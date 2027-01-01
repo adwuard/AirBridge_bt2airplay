@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const compile = require('./compile.cjs');
 const files = {
+  '../../i18n':'src/i18n.ts',
   '../../art':'src/art/index.ts',
   '../../devices/bridge':'src/devices/bridge.ts',
   '../../guide':'src/guide.ts',
@@ -19,6 +20,7 @@ function build() {
   }
   for (const [key,file] of Object.entries(files)) {
     result.push('register(' + JSON.stringify(key) + ',function(require,exports){\n' + compile(file) + '\n});');
+    if (key === '../../i18n') result.push("registry['./i18n'] = registry['../i18n'] = registry['../../i18n'];");
   }
   return result.join('\n');
 }

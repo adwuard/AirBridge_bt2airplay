@@ -8,6 +8,7 @@ const demo = require('../tools/mock.cjs');
 function mount(t,setup) {
   const tasks = [], commands = [];
   const kit = demo(fn => tasks.push(fn));
+  kit.getSystemInfoSync = () => ({ language:'zh-CN' });
   if (setup) setup(kit);
   const publish = kit.device.publishDpsBase;
   kit.device.publishDpsBase = opt => { commands.push(JSON.parse(opt.dps[101])); publish(opt); };
@@ -352,4 +353,58 @@ test('final summary updates the histogram without creating a new trend reading',
   assert.equal(p.has('sample'),3);
   assert.equal(p.has('sampleGap'),1);
   assert.equal(p.commands.length,1);
+});
+
+test('English default and app locale override, foreground refresh without DP traffic', t => {
+  let show, language = 'en-US';
+  const p = mount(t, kit => {
+    kit.getAppInfo = ({success}) => success({language});
+    kit.onAppShow = cb => {show = cb;};
+    kit.offAppShow = cb => {assert.equal(cb,show);};
+  });
+  assert.match(p.text(),/Audio quality/);
+  assert.match(p.text(),/我的 iPhone/);
+  p.click('Guide');
+  assert.match(p.text(),/Meet AirBridge/);
+  p.click('Wi-Fi setup');
+  assert.match(p.text(),/eight seconds/);
+  language = 'zh_Hans_CN';
+  act(() => show());
+  assert.match(p.text(),/涂鸦配网与换网/);
+  language = 'de-DE';
+  act(() => show());
+  assert.match(p.text(),/Wi-Fi setup/);
+  assert.deepEqual(p.commands.map(cmd=>cmd.op),['refresh']);
+});
+
+test('system fallback, unavailable SDK, dialogs and English statistics', t => {
+  const p = mount(t, kit => {
+    kit.getAppInfo = ({fail}) => fail({});
+    kit.getSystemInfoSync = () => {throw Error('unsupported');};
+  });
+  p.click('Test channels'); p.ok(false);
+  assert.deepEqual(p.commands.map(cmd=>cmd.op),['refresh']);
+  act(()=>p.kit.simulation.trend());
+  p.click('Audio quality');
+  assert.match(p.text(),/Packet delay/);
+  p.click('Trends'); p.click('Buffer');
+  assert.match(p.text(),/Input buffer/);
+  p.click('History'); assert.match(p.text(),/Sync history/);
+  assert.deepEqual(p.commands.map(cmd=>cmd.op),['refresh']);
+});
+
+test('stale app language callbacks cannot overwrite a newer foreground result', t => {
+  let show;
+  const requests = [];
+  const p = mount(t, kit => {
+    kit.getAppInfo = options => requests.push(options);
+    kit.onAppShow = cb => {show = cb;};
+  });
+  act(() => show());
+  act(() => requests[1].success({language:'en'}));
+  act(() => requests[0].success({language:'zh-CN'}));
+  assert.match(p.text(),/Audio quality/);
+  act(() => show());
+  act(() => requests[2].fail({}));
+  assert.match(p.text(),/音频质量/);
 });

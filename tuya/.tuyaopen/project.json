@@ -4,5 +4,5 @@
   "version": "0.4.0",
   "type": "panel-app",
   "framework": "ray",
-  "description": "AirBridge 蓝牙输入与 AirPlay 输出控制面板。固件在 firmware/ 下独立使用 ESP-IDF 构建。"
+  "description": "AirBridge Audio controls Bluetooth sources and AirPlay speakers. Build the firmware in firmware/ with ESP-IDF."
 }

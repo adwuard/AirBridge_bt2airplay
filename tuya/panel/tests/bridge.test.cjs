@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const compile = require('../tools/compile.cjs');
 require.extensions['.ts'] = (mod, filename) => mod._compile(compile(filename), filename);
+require('../src/i18n.ts').setLocale('zh-CN');
 const { Bridge } = require('../src/devices/bridge.ts');
 const { deviceSchema } = require('../src/devices/schema.ts');
 

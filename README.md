@@ -18,7 +18,7 @@ The prototype uses a **Waveshare ESP32-DEV-KIT-WROVER-IE, N16R8**. Connect its 2
 | Choose a build | [Standalone](docs/setup.md#standalone) | [Tuya firmware 0.4.0](docs/setup.md#tuya) |
 |---|---|---|
 | Setup | Temporary hotspot and four-character web code | BLE onboarding in Tuya Smart |
-| Controls | Browser on the local network | AirBridge Audio MiniApp 0.4.2 |
+| Controls | Browser on the local network | AirBridge Audio MiniApp 0.4.3 |
 | Requirements | ESP-IDF 6.0.1, no account | ESP-IDF 5.4, TuyaOpen Core, linked product and one license per board |
 | Audio | Single stereo or dual mono, channel test and swap | Same audio path plus phone management and session history |
 
@@ -27,6 +27,8 @@ The prototype uses a **Waveshare ESP32-DEV-KIT-WROVER-IE, N16R8**. Connect its 2
 3. Open pairing, then select **AirBridge** as your Bluetooth media output within two minutes. [If playback is silent](docs/audio.md#diagnose-a-dropout), check the phone connection and the speaker path separately.
 
 ## AirBridge Audio
+
+The panel follows the Tuya Smart app language each time it opens or returns to the foreground. Chinese locales use Simplified Chinese. Other languages default to English. If the app language is unavailable, the panel checks the phone language. Phone and speaker names stay as you entered them.
 
 ![Offline MiniApp preview with speaker routing, receiver selection and the device guide](docs/images/panel.png)
 
@@ -37,13 +39,13 @@ The prototype uses a **Waveshare ESP32-DEV-KIT-WROVER-IE, N16R8**. Connect its 2
 | Playback | Play, pause and skip tracks on AVRCP-capable phones. Stopping the bridge stream can leave the phone playing. |
 | Guide | Tap the device illustration to find the controls, check LED patterns and walk through onboarding. |
 
-**Try it offline.** Run `make preview` with Node.js 22 and npm, then open `tuya/panel/preview.html`. The Chinese-language demo uses simulated devices and plays no sound. [English walkthrough](docs/setup.md#choose-speakers-and-play-audio) · [Illustrated user guide](tuya/GUIDE.md) · [Panel source](tuya/panel/)
+**Try it offline.** Run `make preview` with Node.js 22 and npm, then open `tuya/panel/preview.html`. The silent demo follows your browser language. Use **English** or **简体中文** to switch languages without losing your place. [English walkthrough](docs/setup.md#choose-speakers-and-play-audio) · [Illustrated user guide](tuya/GUIDE.md) · [Panel source](tuya/panel/)
 
 ## Reading the audio charts
 
 ![Simulated bitrate and input buffer. The eighth visible sample has a high bitrate but only 125 ms of audio left.](docs/images/quality.svg)
 
-In this **simulated session**, the eighth bar reads **1,590 kbps** and the buffer falls to **125 ms**. The output rate is above average, yet a short pause in Bluetooth input could exhaust the queue. Tap **模拟趋势** in the demo to inspect these samples.
+In this **simulated session**, the eighth bar reads **1,590 kbps** and the buffer falls to **125 ms**. The output rate is above average, yet a short pause in Bluetooth input could exhaust the queue. Tap **Simulate trends** in the demo to inspect these samples.
 
 - **Overview** groups original packets by how late the ESP32 handed them to its local socket. The 8 ms line marks the start of the orange range. Red begins at 16 ms. This measures sender timing only. It cannot tell when the speaker played the packet.
 - **Trends** show bitrate, buffer, Wi-Fi signal and send failures. The bitrate line is the sample mean. Red failure bars flag increases since the preceding sample.

@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import React from 'react';
 import { Image, Text, View } from '@ray-js/ray';
 import { art } from '../../art';
@@ -22,7 +23,7 @@ export function Button({ label, tap, icon, disabled, variant = '', hiddenLabel, 
 
 export function Heading({ title, back, children }: { title: string; back: () => void; children?: React.ReactNode }) {
   return <View className="row heading">
-    <Button label="返回" icon="back" hiddenLabel variant="circle" tap={back} />
+    <Button label={t("Back")} icon="back" hiddenLabel variant="circle" tap={back} />
     <Text className="sectionTitle expand">{title}</Text>
     {children}
   </View>;

@@ -9,7 +9,7 @@ AirBridge receives audio over Bluetooth Classic and sends it over Wi-Fi to one o
 | [Standalone](#standalone) | Local web page | ESP-IDF 6.0.1 | Join the board's Wi-Fi hotspot |
 | [Tuya](#tuya) | Tuya Smart and a panel MiniApp | ESP-IDF 5.4 | Provision a device license over USB, then add it over BLE |
 
-Start with Standalone if you only need local playback. Tuya adds phone management, automatic reconnection and playback controls. The current interfaces use Chinese labels, shown alongside the English instructions below.
+Start with Standalone if you only need local playback. Tuya adds phone management, automatic reconnection and playback controls. The Standalone web UI uses Chinese labels. MiniApp 0.4.3 follows the Tuya app language and defaults to English. Chinese labels are included below for reference.
 
 **Already paired?** Go straight to [Choose speakers and play audio](#choose-speakers-and-play-audio). The flash instructions here are for a new board. Changing firmware variants replaces the partition table. Preserve your existing configuration and check the [Standalone](../standalone/partitions.csv) and [Tuya](../tuya/firmware/partitions.csv) layouts before any migration. Never erase the whole chip to troubleshoot a connection.
 
@@ -75,7 +75,7 @@ Configure the 14 data points (DPs) in [dps.json](../tuya/dps.json). Use string d
 | 108–113 | Device to panel | Discovered speakers, up to twelve |
 | 114 | Device to panel | Saved speaker names |
 
-The **0.4.2** MiniApp includes a seven-part illustrated guide for **0.4.0** firmware. Open the book icon and select **读懂音频质量** for the three OLED examples. Use **查看音频质量** to switch to the device readings. The **Audio quality** (音频质量) page reads the optional `q` and `x` fields in DP 103. Summaries arrive every five minutes during playback, at the end of a session or on manual refresh. Older firmware can omit these fields.
+The **0.4.3** MiniApp includes a seven-part illustrated guide for **0.4.0** firmware. Open the book icon and select **Read audio quality** (读懂音频质量) for the three OLED examples. Use **View audio quality** (查看音频质量) to switch to the device readings. The **Audio quality** (音频质量) page reads the optional `q` and `x` fields in DP 103. Summaries arrive every five minutes during playback, at the end of a session or on manual refresh. Older firmware can omit these fields.
 
 Under **Trends** (趋势), tap a bar for the sample time and value. Orange and red guides mark low buffer levels (below 600 and 300 ms) and weak Wi-Fi signals (at or below −75 and −85 dBm). These are diagnostic guides. A red bar in **丢包** means the cumulative count of failed original sends rose since the previous sample. The bitrate line shows the mean of saved samples, which varies with the audio content.
 

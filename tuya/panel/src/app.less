@@ -313,3 +313,14 @@ page { background: #f4f5f7; }
   .advice, .pathDot { animation: none; }
   .model, .knob, .press, .reviewIcon, .pathIcon, .toggleDetail, .column { transition: none; }
 }
+
+/* Allow English actions and headings to wrap on narrow phones. */
+.english .btn { text-align: center; white-space: normal; line-height: 1.25; }
+.english .tools .tool, .english .guideButtons .btn, .english .segmentBtn { padding: 0 12rpx; font-size: 26rpx; }
+.english .phoneActions, .english .tags, .english .kicker { flex-wrap: wrap; }
+.english .phoneActions .link { margin-right: 20rpx; }
+.english .tags .tag { padding: 0 12rpx; font-size: 23rpx; }
+.english .exampleControls .tag { padding: 0 4rpx; font-size: 23rpx; }
+.english .qualityLink .status { line-height: 1.2; white-space: normal; font-size: 23rpx; }
+.english .qualityMetrics .sub { word-break: normal; font-size: 27rpx; }
+.english .stat .strong { text-align: right; margin-left: 14rpx; }

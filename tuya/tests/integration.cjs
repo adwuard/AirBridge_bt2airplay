@@ -6,6 +6,7 @@ const readline = require('node:readline');
 const {spawn} = require('node:child_process');
 const compile = require('../panel/tools/compile.cjs');
 require.extensions['.ts']=(module, filename)=>module._compile(compile(filename),filename);
+require('../panel/src/i18n.ts').setLocale('zh-CN');
 const {Bridge}=require('../panel/src/devices/bridge.ts');
 const {deviceSchema}=require('../panel/src/devices/schema.ts');
 const contract = deviceSchema.map(({id,code,name,mode,property,type})=>({id,code,name,mode,property,type,attr:0,standarded:0}));

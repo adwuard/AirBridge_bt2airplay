@@ -45,7 +45,7 @@ include("tuya/panel", ".gitignore .npmrc README.md package.json package-lock.jso
         "ray.config.ts tsconfig.json preview.html")
 include("tuya/panel/src", "app.tsx app.config.ts app.less global.config.ts routes.config.ts "
         "devices/bridge.ts devices/schema.ts pages/home/index.tsx pages/home/index.config.ts "
-        "guide.ts pages/home/controls.tsx pages/home/charts.tsx pages/home/quality.tsx "
+        "i18n.ts guide.ts pages/home/controls.tsx pages/home/charts.tsx pages/home/quality.tsx "
         "pages/home/manual.tsx art/index.ts art/image.d.ts")
 include("tuya/panel/tests", "bridge.test.cjs page.test.cjs")
 include("tuya/panel/tools", "mock.cjs preview.cjs compile.cjs check-build.cjs bundle.cjs")

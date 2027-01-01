@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 const DP = { command: 101, ack: 102, state: 103, btFirst: 104, spFirst: 108, output: 114 };
 
 export type Dps = Record<string, unknown>;
@@ -86,19 +87,19 @@ function goodState(x: any): x is DeviceState {
     [x.code,x.rssi,x.lost,x.pair].every(Number.isFinite);
 }
 const errors: Record<string, string> = {
-  busy: '设备正忙，请暂停播放后重试', invalid: '设备无法识别这项操作，请刷新后重试',
-  failed: '操作失败，请检查设备连接', offline: '设备离线，请检查网络',
-  not_found: '未找到目标设备，请重新搜索', empty: '没有找到可用设备',
-  unsupported: '手机遥控尚未就绪，请在手机播放器上操作',
+  get busy() { return t("Device busy. Pause playback and try again."); }, get invalid() { return t("Unknown command. Refresh and try again."); },
+  get failed() { return t("Action failed. Check the connection."); }, get offline() { return t("Device offline. Check Wi-Fi."); },
+  get not_found() { return t("Device not found. Scan again."); }, get empty() { return t("No devices available."); },
+  get unsupported() { return t("Remote unavailable. Use the controls on your phone."); },
 };
 const received: Record<string, string> = {
-  pair: '请到手机蓝牙设置中选择 AirBridge',
-  prev: '已发送上一首', next: '已发送下一首',
-  play: '已发送播放指令', pause: '已发送暂停指令',
-  channels: '已请求播放左右声道提示', stop: '设备已收到停止指令',
-  route: '设备已收到音箱设置', swap: '设备已收到互换指令',
-  connect: '正在请求手机连接，请留意手机提示', disconnect: '已请求断开连接',
-  prefer: '设备已收到优先顺序设置', forget: '设备已收到移除指令', auto: '设备已收到回连设置',
+  get pair() { return t("Select AirBridge in Bluetooth settings."); },
+  get prev() { return t("Previous track requested"); }, get next() { return t("Next track requested"); },
+  get play() { return t("Play requested"); }, get pause() { return t("Pause requested"); },
+  get channels() { return t("Channel test requested"); }, get stop() { return t("Stop command received"); },
+  get route() { return t("Speaker settings received"); }, get swap() { return t("Channel swap received"); },
+  get connect() { return t("Connection requested. Check your phone."); }, get disconnect() { return t("Disconnect requested"); },
+  get prefer() { return t("Phone priority received"); }, get forget() { return t("Removal request received"); }, get auto() { return t("Reconnect settings received"); },
 };
 function decode(raw: unknown) {
   if (typeof raw !== 'string') return undefined;
@@ -204,7 +205,7 @@ function readPages(values: Dps, first: number, count: number): Entry[] {
     for (const row of page) {
       if (!Array.isArray(row) || !goodId(row[0]) || typeof row[1] !== 'string' ||
           (phones && typeof row[2] !== 'boolean') || rows.some(r => r.id === row[0])) continue;
-      rows.push({ id: row[0], name: row[1].trim() || (phones ? '未命名手机' : '未命名音箱'),
+      rows.push({ id: row[0], name: row[1].trim() || (phones ? t("Unnamed phone") : t("Unnamed speaker")),
         connected: phones && row[2] });
     }
   }
@@ -261,7 +262,7 @@ export class Bridge {
         patch.historyLocal = true;
       } catch {
         // Leave the rows visible so the user can retry the deletion.
-        this.update({ ...patch, historyLocal:false, error:true, notice:'本机记录未能清空，请稍后重试' });
+        this.update({ ...patch, historyLocal:false, error:true, notice:t("Could not clear local history. Try again.") });
         return;
       }
     }
@@ -340,7 +341,7 @@ export class Bridge {
         if (!goodQuality(value.q)) delete value.q;
         this.observe(value, raw, patch);
       }
-      else { patch.state = undefined; patch.error = true; patch.notice = '状态格式异常，请检查固件与产品功能点'; }
+      else { patch.state = undefined; patch.error = true; patch.notice = t("Unexpected status. Check firmware and product data points."); }
     }
     if (DP.output in data) {
       const names = decode(data[DP.output]);
@@ -360,13 +361,13 @@ export class Bridge {
           patch.historyPages = Math.ceil(ack.n / perPage);
         } else {
           patch.error = true;
-          patch.notice = '播放记录格式异常，请重新读取';
+          patch.notice = t("Invalid session data. Sync again.");
         }
       }
       if (!patch.error) {
         patch.error = ack.result !== 'ok';
         const error = Object.prototype.hasOwnProperty.call(errors, ack.result) && errors[ack.result];
-        patch.notice = patch.error ? (error || '设备未能完成操作') : (received[op] || '');
+        patch.notice = patch.error ? (error || t("The device could not complete this action.")) : (received[op] || '');
       }
     }
     this.update(patch);
@@ -383,7 +384,7 @@ export class Bridge {
   };
   start() {
     if (!this.id) {
-      this.update({ link: 'missing', error: true, notice: '请从涂鸦智能 App 中打开已绑定的 AirBridge 设备。' });
+      this.update({ link: 'missing', error: true, notice: t("Open the linked AirBridge device in Tuya Smart to continue.") });
       return;
     }
     if (this.active) this.close();
@@ -393,7 +394,7 @@ export class Bridge {
     const fail = () => {
       if (this.active && this.epoch === epoch) {
         clearTimeout(this.timeout);
-        this.update({ link: 'error', error: true, notice: '无法读取设备，请检查账号权限和网络。' });
+        this.update({ link: 'error', error: true, notice: t("Check account access and network connectivity.") });
       }
     };
     try {
@@ -422,21 +423,21 @@ export class Bridge {
     if (!this.active || m.link !== 'online' || this.query ||
         (!m.state && command.op !== 'refresh' && command.op !== 'history')) return;
     if (command.op === 'history') {
-      if (!uint(command.page, archiveSize / perPage - 1)) return this.fail('请选择有效的记录页');
+      if (!uint(command.page, archiveSize / perPage - 1)) return this.fail(t("Select a valid history page."));
       this.requestedPage = command.page;
     }
     if (['prev','play','pause','next'].includes(command.op)) {
       if (!m.state?.rc || !['connected','playing'].includes(m.state.bt)) return this.fail(errors.unsupported);
       if (m.state.audio === 'testing') return this.fail(errors.busy);
     }
-    if ('id' in command && !m.phones.some(p => p.id === command.id)) return this.fail('手机列表已更新，请重新选择');
+    if ('id' in command && !m.phones.some(p => p.id === command.id)) return this.fail(t("The phone list changed. Select again."));
     if (command.op === 'route') {
       const known = (id: string) => m.speakers.some(s => s.id === id);
       if (!m.scanned || !known(command.left) || (command.right && !known(command.right)) ||
-          command.left === command.right) return this.fail('请从搜索结果中选择不同的音箱');
+          command.left === command.right) return this.fail(t("Choose two different speakers from the results."));
     }
     if (command.op === 'pair' && (m.phones.some(p => p.connected) || m.state!.bt === 'connected' || m.state!.bt === 'playing'))
-      return this.fail('请先断开当前手机');
+      return this.fail(t("Disconnect the current phone first."));
     if (command.op === 'scan') {
       for (let i = 0; i < 6; i++) delete this.pages[DP.spFirst+i];
       this.update({ scanned: false, speakers: [] });
@@ -445,9 +446,9 @@ export class Bridge {
     this.query = q;
     this.update({ pending: command.op, notice: '', error: false });
     this.timeout = setTimeout(() => {
-      if (this.query === q) this.fail('还没有收到设备确认，请刷新状态后再试');
+      if (this.query === q) this.fail(t("No acknowledgment yet. Refresh and try again."));
     }, command.op === 'scan' ? 20000 : 12000);
-    const fail = () => { if (this.query === q) this.fail('指令发送失败，请检查设备是否在线'); };
+    const fail = () => { if (this.query === q) this.fail(t("Could not send the command. Check that AirBridge is online.")); };
     try {
       const publish = this.kit.publishDps || this.kit.publishDpsBase;
       if (!publish) return fail();

@@ -1,7 +1,7 @@
 {
   "name": "airbridge-panel",
   "private": true,
-  "version": "0.4.2",
+  "version": "0.4.3",
   "scripts": {
     "build": "ray build --target tuya --no-sourcemap",
     "start": "ray start --target web",

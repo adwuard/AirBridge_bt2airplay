@@ -2,7 +2,7 @@
   {
     "id": 101,
     "code": "command",
-    "name": "操作指令",
+    "name": "Command",
     "mode": "wr",
     "property": {
       "type": "string",
@@ -15,7 +15,7 @@
   {
     "id": 102,
     "code": "ack",
-    "name": "指令回执",
+    "name": "Acknowledgment",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -28,7 +28,7 @@
   {
     "id": 103,
     "code": "state",
-    "name": "设备状态",
+    "name": "Device status",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -41,7 +41,7 @@
   {
     "id": 104,
     "code": "bt_1",
-    "name": "配对手机 1",
+    "name": "Paired phones 1",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -54,7 +54,7 @@
   {
     "id": 105,
     "code": "bt_2",
-    "name": "配对手机 2",
+    "name": "Paired phones 2",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -67,7 +67,7 @@
   {
     "id": 106,
     "code": "bt_3",
-    "name": "配对手机 3",
+    "name": "Paired phones 3",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -80,7 +80,7 @@
   {
     "id": 107,
     "code": "bt_4",
-    "name": "配对手机 4",
+    "name": "Paired phones 4",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -93,7 +93,7 @@
   {
     "id": 108,
     "code": "sp_1",
-    "name": "音箱 1",
+    "name": "Speakers 1",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -106,7 +106,7 @@
   {
     "id": 109,
     "code": "sp_2",
-    "name": "音箱 2",
+    "name": "Speakers 2",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -119,7 +119,7 @@
   {
     "id": 110,
     "code": "sp_3",
-    "name": "音箱 3",
+    "name": "Speakers 3",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -132,7 +132,7 @@
   {
     "id": 111,
     "code": "sp_4",
-    "name": "音箱 4",
+    "name": "Speakers 4",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -145,7 +145,7 @@
   {
     "id": 112,
     "code": "sp_5",
-    "name": "音箱 5",
+    "name": "Speakers 5",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -158,7 +158,7 @@
   {
     "id": 113,
     "code": "sp_6",
-    "name": "音箱 6",
+    "name": "Speakers 6",
     "mode": "ro",
     "property": {
       "type": "string",
@@ -171,7 +171,7 @@
   {
     "id": 114,
     "code": "output",
-    "name": "已保存音箱",
+    "name": "Saved speakers",
     "mode": "ro",
     "property": {
       "type": "string",

@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import React from 'react';
 import { Text, View } from '@ray-js/ray';
 import type { Point, Session } from '../../devices/bridge';
@@ -27,15 +28,15 @@ function Distribution({ values }: { values: number[] }) {
   const [choice, choose] = React.useState<number | null>(null);
   const total = values.reduce((sum,n) => sum+n, 0);
   if (values.length !== ranges.length || !total)
-    return <Text className="meterHint noSamples">暂无成功原包的迟发分布。</Text>;
+    return <Text className="meterHint noSamples">{t("No send delay samples yet.")}</Text>;
   let cumulative = 0;
   const p95 = values.findIndex(n => (cumulative += n) >= total * .95);
   const i = choice ?? p95;
   const late = values.slice(3).reduce((sum,n) => sum+n, 0);
   return <View>
     <View className="row between meterSummary">
-      <Text className="meterHint">{'P95 约在 ' + ranges[p95] + ' ms 档'}</Text>
-      <Text className="lateText">{'≥8 ms 约占 ' + pct(late)}</Text>
+      <Text className="meterHint">{t("P95 ≈ ") + ranges[p95] + t(" ms")}</Text>
+      <Text className="lateText">{t("≥8 ms ≈ ") + pct(late)}</Text>
     </View>
     <View className="plot distribution">
       <Scale ticks={[100,75,50,25,0]} unit="%" />
@@ -44,37 +45,30 @@ function Distribution({ values }: { values: number[] }) {
       <View className="columns">
         {values.map((level,j) => <View key={j}
           className={'band press' + (i === j ? ' focused' : '') + (j >= 3 ? ' lateBand' : '') + (j >= 4 ? ' severe' : '')}
-          onClick={() => choose(j)} aria-label={'迟发 ' + ranges[j] + ' ms，约 ' + pct(level)}>
+          onClick={() => choose(j)} aria-label={t("Delay ") + ranges[j] + t(" ms, about ") + pct(level)}>
           <View className="column" style={{ height: level + '%', minHeight: level ? '2px' : '0' }} />
           <Text className="bandLabel">{ranges[j]}</Text>
         </View>)}
       </View>
     </View>
     <View className="row between meterReadout">
-      <Text>{'迟发 ' + ranges[i] + ' ms'}</Text>
-      <Text className={i >= 3 ? 'lateText' : 'reading'}>{'约占 ' + pct(values[i])}</Text>
+      <Text>{t("Delay ") + ranges[i] + ' ms'}</Text>
+      <Text className={i >= 3 ? 'lateText' : 'reading'}>{t("About ") + pct(values[i])}</Text>
     </View>
-    <Text className="meterHint">橙色为 8–16 ms，红色为 16 ms 及以上。点柱形看占比，区间含下限、不含上限。</Text>
-    <Text className="meterNote">按本机发包比计划晚的时间统计，无法推算网络往返时间或音箱出声延迟。</Text>
+    <Text className="meterHint">{t("Orange covers 8 to under 16 ms. Red starts at 16 ms. Tap a bar for its share.")}</Text>
+    <Text className="meterNote">{t("Delay is measured against the local send schedule. It excludes network travel and speaker latency.")}</Text>
   </View>;
 }
 export function SessionDistribution({ record }: { record: Session }) {
   return <View className="instrument">
     <View className="row between">
-      <Text className="meterName">原包迟发分布</Text>
-      <Text className="meterHint">{'全程累计 · ' + duration(record.seconds)}</Text>
+      <Text className="meterName">{t("Packet delay")}</Text>
+      <Text className="meterHint">{t("Session · ") + duration(record.seconds)}</Text>
     </View>
     <Distribution values={record.bands} />
   </View>;
 }
 
-const metrics: [keyof Point, string, string, string][] = [
-  ['kbps', '码率', 'kbps', '输出净码率'],
-  ['buffer', '缓冲', 'ms', '输入缓冲'],
-  ['rssi', 'RSSI', 'dBm', 'Wi-Fi 信号'],
-  ['lost', '丢包', '包', '累计未发出的原包'],
-];
-// Visual guides only. The radio, buffering and cloud cadence are unchanged.
 function trendScale(max: number) {
   const ideal = Math.max(1, max / 4);
   const power = Math.pow(10, Math.floor(Math.log10(ideal)));
@@ -83,6 +77,13 @@ function trendScale(max: number) {
 }
 const windowSize = 12;
 export function TrendPlot({ points }: { points: Point[] }) {
+  const metrics: [keyof Point, string, string, string][] = [
+    ['kbps', t("Bitrate"), 'kbps', t("Output bitrate")],
+    ['buffer', t("Buffer"), 'ms', t("Input buffer")],
+    ['rssi', 'RSSI', 'dBm', t("Wi-Fi signal")],
+    ['lost', t("Loss"), t("pkts"), t("Unsent originals to date")],
+  ];
+  // Visual guides only. The radio, buffering and cloud cadence are unchanged.
   const [metric, setMetric] = React.useState(0);
   const [page, setPage] = React.useState(0);
   const [picked, select] = React.useState<Point | null>(null);
@@ -118,19 +119,19 @@ export function TrendPlot({ points }: { points: Point[] }) {
     return field === 'lost' && previousLoss(p) ? 'severe' : '';
   };
   const guide =
-    field === 'buffer' ? '橙线 600 ms，红线 300 ms。越低越容易欠载。' :
-    field === 'rssi' ? '橙线 −75 dBm，红线 −85 dBm。越低信号越弱。' : '红色表示两次采样间新增未发出的包';
+    field === 'buffer' ? t("Orange at 600 ms, red at 300 ms. Less audio in reserve raises the risk of a dropout.") :
+    field === 'rssi' ? t("Orange at −75 dBm, red at −85 dBm. Lower readings mean a weaker signal.") : t("Red marks new send failures since the previous sample.");
   const state = (p: Point) => {
     if (value(p) === null) return '';
-    if (field === 'kbps') return '采样均值 ' + average + ' kbps';
-    if (field === 'lost') return previousLoss(p) === null ? '首个采样' : '新增 ' + previousLoss(p) + ' 包';
-    return severity(p) === 'severe' ? (field === 'rssi' ? '信号很弱' : '缓冲偏低') :
-      severity(p) === 'watch' ? (field === 'rssi' ? '信号偏弱' : '留意缓冲') : '参考范围内';
+    if (field === 'kbps') return t("Mean ") + average + ' kbps';
+    if (field === 'lost') return previousLoss(p) === null ? t("First sample") : t("New: ") + previousLoss(p) + t(" pkts");
+    return severity(p) === 'severe' ? (field === 'rssi' ? t("Very weak") : t("Low buffer")) :
+      severity(p) === 'watch' ? (field === 'rssi' ? t("Weak signal") : t("Watch buffer")) : t("In range");
   };
-  const read = (p: Point) => value(p) === null ? '未采到' : value(p) + ' ' + unit;
+  const read = (p: Point) => value(p) === null ? t("No reading") : value(p) + ' ' + unit;
   const gap = (i: number) => i > 0 && slice[i].seconds - slice[i-1].seconds > 310;
   const turn = (next: number) => { setPage(next); select(null); };
-  if (!selection) return <Text className="copy noSamples">暂时没有逐次采样。</Text>;
+  if (!selection) return <Text className="copy noSamples">{t("No samples yet.")}</Text>;
   return <View>
     <View className="row metricBar">{metrics.map(([,label],i) => <Button key={i} label={label}
       variant={'expand segmentBtn' + (metric === i ? ' selected' : '')} tap={() => setMetric(i)} />)}</View>
@@ -160,19 +161,19 @@ export function TrendPlot({ points }: { points: Point[] }) {
               </View>}
           </View>;
         })}</View>
-      </View> : <Text className="meterHint">这段时间没有有效读数。</Text>}
+      </View> : <Text className="meterHint">{t("No readings in this range.")}</Text>}
       {!!values.length && <View className="row plotLegend">
         <View className={'legendLine ' + (field === 'kbps' ? 'meanLine' : field === 'lost' ? 'lossKey' : '')} />
-        <Text className="meterHint expand">{field === 'kbps' ? '虚线为已保存采样的均值，码率随音频内容变化。' : guide}</Text>
+        <Text className="meterHint expand">{field === 'kbps' ? t("The dashed line shows the sample mean. Bitrate varies with the audio.") : guide}</Text>
       </View>}
       <View className="row between meterReadout">
-        <Button label="较早" variant="windowStep" disabled={end <= windowSize} tap={() => turn(page+1)} />
+        <Button label={t("Older")} variant="windowStep" disabled={end <= windowSize} tap={() => turn(page+1)} />
         <Text className="meterHint">{duration(slice[0].seconds) + ' – ' + duration(slice[slice.length-1].seconds)}</Text>
-        <Button label="较新" variant="windowStep" disabled={!page} tap={() => turn(page-1)} />
+        <Button label={t("Newer")} variant="windowStep" disabled={!page} tap={() => turn(page-1)} />
       </View>
-      {!!values.length && <Text className="meterNote">横轴按采样顺序排列，点选查看转发时长和读数。</Text>}
-      {!!values.length && slice.some((_,i) => gap(i)) && <Text className="meterNote">竖虚线处两次采样相隔超过 310 秒。</Text>}
-      {!!values.length && values.length < slice.length && <Text className="meterNote">横线表示缺少读数。</Text>}
+      {!!values.length && <Text className="meterNote">{t("Bars follow sample order. Tap for elapsed time and value.")}</Text>}
+      {!!values.length && slice.some((_,i) => gap(i)) && <Text className="meterNote">{t("A vertical dashed line marks a gap over 310 seconds.")}</Text>}
+      {!!values.length && values.length < slice.length && <Text className="meterNote">{t("A dash means a missing reading.")}</Text>}
     </View>
   </View>;
 }

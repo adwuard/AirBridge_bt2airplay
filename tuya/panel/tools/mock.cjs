@@ -1,8 +1,8 @@
 // Offline preview only. Deliberately outside src/ and never loaded in the Ray bundle.
-module.exports = function demo(schedule = setTimeout, automatic = false) {
+module.exports = function demo(schedule = setTimeout, automatic = false, english = false) {
   const deviceId = 'airbridge-offline-demo';
-  const speakers = [['0A0000000001', '客厅窗边'], ['0A0000000002', '客厅书架'], ['0A0000000003', '卧室音箱']];
-  const phones = [['0B0000000001', '我的 iPhone', true], ['0B0000000002', '工作手机', false]];
+  const speakers = [['0A0000000001', (english ? 'Window' : '客厅窗边')], ['0A0000000002', (english ? 'Bookshelf' : '客厅书架')], ['0A0000000003', (english ? 'Bedroom' : '卧室音箱')]];
+  const phones = [['0B0000000001', (english ? 'My iPhone' : '我的 iPhone'), true], ['0B0000000002', (english ? 'Work phone' : '工作手机'), false]];
   const state = { bt: 'connected', audio: 'idle', auto: true, left: speakers[0][0],
     right: speakers[1][0], code: 0, rssi: -52, lost: 0, pair: 0 };
   let online = true, scanned = false, failNext = false, sequence = 2;
@@ -124,7 +124,7 @@ module.exports = function demo(schedule = setTimeout, automatic = false) {
     state.pair = 0;
     state.bt = 'connected';
     sequence++;
-    phones.push(['0B000000000' + sequence.toString(16).toUpperCase(), '新手机 ' + sequence, true]);
+    phones.push(['0B000000000' + sequence.toString(16).toUpperCase(), (english ? 'New phone ' : '新手机 ') + sequence, true]);
     report();
   };
   const simulation = {

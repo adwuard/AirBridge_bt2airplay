@@ -29,6 +29,10 @@ Keep the two firmware projects side by side. The [Tuya build](../tuya/firmware/m
 
 The HTML previews use simulated data. To refresh the README chart, run `node tools/chart.cjs`. It reads 24 samples from the MiniApp demo and plots the last 12. After changing the firmware display, regenerate the tutorial frames with `node tuya/tools/screens.cjs --write` and check them with `make dispatch`.
 
+## Language support
+
+Use English as the source text in [the typed catalog](../tuya/panel/src/i18n.ts) and add the Simplified Chinese translation alongside it. The panel reads the host app language on launch and foreground entry. When unavailable it falls back to the system language, then English. The offline demo exposes a language switch for testing. Language changes need no new DP, firmware or device storage.
+
 ## Host tests
 
 Use macOS or Linux with Make, Git, a C compiler, Python 3, FFmpeg, Node.js 22 and npm.
@@ -54,6 +58,6 @@ Use a separate shell for each ESP-IDF version. The [setup guide](setup.md) cover
 | ESP-IDF 6.0.1 | `make standalone` | `make direct-package` → `AirBridge-Direct-ESP32.zip` and `AirBridge-Source.zip` |
 | ESP-IDF 5.4 after `make deps` | `make tuya` | `make package` → `AirBridge-Tuya-<panel version>.zip` |
 
-The Tuya archive uses the **MiniApp** version in its filename. Firmware 0.4.0 pairs with panel 0.4.2. Run `python -m unittest tuya.tests.test_provision` after the firmware build in the provisioning environment described in [setup](setup.md#flash-the-board-and-provision-its-license). It uses simulated flash.
+The Tuya archive uses the **MiniApp** version in its filename. Firmware 0.4.0 pairs with panel 0.4.3. Run `python -m unittest tuya.tests.test_provision` after the firmware build in the provisioning environment described in [setup](setup.md#flash-the-board-and-provision-its-license). It uses simulated flash.
 
 Keep IDE identifiers local. The tracked project template has empty `appid` and `projectId`. Never commit UUIDs, AuthKeys, serial logs or flash dumps. The production folder holds the selected print, PCB and assembly files so a builder can order a prototype without a CAD toolchain. Build directories, demo bundles, downloaded SDKs and local archives stay outside Git.
